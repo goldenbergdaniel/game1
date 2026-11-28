@@ -2148,10 +2148,9 @@ entity_collider_update :: proc(en: ^Entity, dt: f32)
       collider.vertices[i] = v.xy
     }
 
-    if len(collider.vertices) == 4
+    if polygon_is_rectangular(collider)
     {
-      va := collider.vertices[0]
-      vc := collider.vertices[2]
+      va, vc := collider.vertices[0], collider.vertices[2]
       debug_rect(va, v2f32{abs(va.x - vc.x), abs(va.y - vc.y)} / 16)
     }
     else

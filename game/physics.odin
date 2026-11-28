@@ -21,6 +21,17 @@ Shape :: union
   Polygon,
 }
 
+polygon_is_rectangular :: proc(poly: Polygon) -> bool
+{
+  if len(poly.vertices) == 4
+  {
+    va, vb, vc, vd := poly.vertices[0], poly.vertices[1], poly.vertices[2], poly.vertices[3]
+    return va.x == vd.x && vb.x == vc.x && va.y == vb.y && vc.y == vd.y
+  }
+
+  return false
+}
+
 circle_circle_overlap :: proc(a, b: Circle) -> bool
 {
   return vmath.distance(a.origin, b.origin) <= a.radius + b.radius
