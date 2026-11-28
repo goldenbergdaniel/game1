@@ -17,24 +17,84 @@ Polygon :: struct
 
 Shape :: union
 {
+  v2f32,
   Circle,
   Polygon,
 }
 
-polygon_is_rectangular :: proc(poly: Polygon) -> bool
+point_point_overlap :: proc(a: v2f32, b: v2f32) -> bool
 {
-  if len(poly.vertices) == 4
+  return a == b
+}
+
+point_circle_overlap :: proc(point: v2f32, circle: Circle) -> bool
+{
+  return vmath.distance_squared(point, circle.origin) <= circle.radius * circle.radius
+}
+
+point_polygon_overlap :: proc(point: v2f32, polygon: Polygon) -> bool
+{
+  inside: bool
+  n := len(polygon.vertices)
+
+  for i in 0..<n
   {
-    va, vb, vc, vd := poly.vertices[0], poly.vertices[1], poly.vertices[2], poly.vertices[3]
-    return va.x == vd.x && vb.x == vc.x && va.y == vb.y && vc.y == vd.y
+    j := (i + 1) % n
+    vi, vj := polygon.vertices[i], polygon.vertices[j]
+
+    // Check if point is between y-coords of edge and to the left of the edge
+    if (vi.y > point.y) != (vj.y > point.y) &&
+        point.x < (vj.x - vi.x) * (point.y - vi.y) / (vj.y - vi.y) + vi.x
+    {
+      inside = !inside
+    }
   }
 
-  return false
+  return inside
+}
+
+point_on_bounds :: proc(point: v2f32, bounds: [2]Range(f32)) -> bool
+{
+  return (point.x > bounds.x.min && point.x < bounds.x.max) && 
+         (point.y > bounds.y.min && point.y < bounds.y.max)
 }
 
 circle_circle_overlap :: proc(a, b: Circle) -> bool
 {
-  return vmath.distance(a.origin, b.origin) <= a.radius + b.radius
+  return vmath.distance_squared(a.origin, b.origin) <= math.pow(a.radius + b.radius, 2)
+}
+
+circle_polygon_overlap :: proc(circle: Circle, polygon: Polygon) -> bool
+{
+  for i in 0..<len(polygon.vertices)
+  {
+    j := (i + 1) % len(polygon.vertices)
+    vi, vj := polygon.vertices[i], polygon.vertices[i]
+
+    edge := vj - vi
+    proj := vmath.dot(circle.origin - vi, edge) / vmath.magnitude_squared(edge)
+
+    edge_point: v2f32
+    if proj <= 0
+    {
+      edge_point = vi
+    }
+    else if proj >= 1
+    {
+      edge_point = vj
+    }
+    else
+    {
+      edge_point = vi + edge * proj
+    }
+    
+    dist_to_circle_sq := vmath.distance_squared(edge_point, circle.origin)
+    if dist_to_circle_sq <= circle.radius * circle.radius do return true
+
+    if point_polygon_overlap(circle.origin, polygon) do return true
+  }
+
+  return false
 }
 
 polygon_polygon_overlap :: proc(a, b: Polygon) -> bool
@@ -92,104 +152,49 @@ polygon_polygon_overlap :: proc(a, b: Polygon) -> bool
   return true
 }
 
-circle_polygon_overlap :: proc(circle: Circle, polygon: Polygon) -> bool
-{
-  for i in 0..<len(polygon.vertices)
-  {
-    j := (i + 1) % len(polygon.vertices)
-    vi, vj := polygon.vertices[i], polygon.vertices[i]
-
-    edge := vj - vi
-    proj := vmath.dot(circle.origin - vi, edge) / vmath.magnitude_squared(edge)
-
-    edge_point: v2f32
-    if proj <= 0
-    {
-      edge_point = vi
-    }
-    else if proj >= 1
-    {
-      edge_point = vj
-    }
-    else
-    {
-      edge_point = vi + edge * proj
-    }
-    
-    dist_to_circle := vmath.distance(edge_point, circle.origin)
-    if dist_to_circle <= circle.radius do return true
-
-    if point_in_polygon(circle.origin, polygon) do return true
-  }
-
-  return false
-}
-
-point_in_shape :: proc(point: v2f32, shape: Shape) -> bool
-{
-  switch v in shape
-  {
-  case Circle:
-    return point_in_circle(point, v)
-    
-  case Polygon:
-    return point_in_polygon(point, v)
-  }
-
-  return false
-}
-
-point_in_circle :: proc(point: v2f32, circle: Circle) -> bool
-{
-  return vmath.distance(point, circle.origin) <= circle.radius
-}
-
-point_in_bounds :: proc(point: v2f32, bounds: [2]Range(f32)) -> bool
-{
-  return (point.x > bounds.x.min && point.x < bounds.x.max) && 
-         (point.y > bounds.y.min && point.y < bounds.y.max)
-}
-
-point_in_polygon :: proc(point: v2f32, polygon: Polygon) -> bool
-{
-  inside: bool
-  n := len(polygon.vertices)
-
-  for i in 0..<n
-  {
-    j := (i + 1) % n
-    vi, vj := polygon.vertices[i], polygon.vertices[j]
-
-    // Check if point is between y-coords of edge and to the left of the edge
-    if (vi.y > point.y) != (vj.y > point.y) &&
-        point.x < (vj.x - vi.x) * (point.y - vi.y) / (vj.y - vi.y) + vi.x
-    {
-      inside = !inside
-    }
-  }
-
-  return inside
-}
-
-collider_overlap :: proc(a, b: Shape) -> bool
+shape_overlap :: proc(a, b: Shape) -> bool
 {
   switch va in a
   {
+  case v2f32:
+    switch vb in b
+    {
+      case v2f32:   return point_point_overlap(va, vb)
+      case Circle:  return point_circle_overlap(va, vb)
+      case Polygon: return point_polygon_overlap(va, vb)
+    }
+    
   case Circle:
     switch vb in b
     {
+    case v2f32:   return point_circle_overlap(vb, va)
     case Circle:  return circle_circle_overlap(va, vb)
     case Polygon: return circle_polygon_overlap(va, vb)
     }
+
   case Polygon:
     switch vb in b
     {
+    case v2f32:   return point_polygon_overlap(vb, va)
     case Circle:  return circle_polygon_overlap(vb, va)
     case Polygon: return polygon_polygon_overlap(va, vb)
     }
   }
 
   return false
+}
+
+polygon_is_rectangular :: proc(poly: Polygon) -> bool
+{
+  if len(poly.vertices) == 4
+  {
+    va, vb, vc, vd := poly.vertices[0], poly.vertices[1], poly.vertices[2], poly.vertices[3]
+    return va.x == vd.x && vb.x == vc.x && va.y == vb.y && vc.y == vd.y
+  }
+  else
+  {
+    return false
+  }
 }
 
 move_to_point :: proc(src, dst: v2f32, r: f32) -> v2f32

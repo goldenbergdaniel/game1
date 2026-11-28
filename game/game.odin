@@ -335,7 +335,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
       en_pos := tt.global_pos(en)
 
       dist := vmath.distance_2f32(tt.global_pos(player), en_pos)
-      if dist < RANGE && point_in_shape(cursor_pos, en.collider)
+      if dist < RANGE && shape_overlap(cursor_pos, en.collider)
       {
         if dist < closest_dist
         {
@@ -709,7 +709,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
 
         if en_b.collision_layer in collision_matrix[en_a.collision_layer]
         {
-          if collider_overlap(en_a.collider, en_b.collider)
+          if shape_overlap(en_a.collider, en_b.collider)
           {
             col_idx, col_in_cache := lookup_cache(en_a.ref, en_b.ref)
             if !col_in_cache
@@ -738,7 +738,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
       // - Cursor collision ---
       if circle, ok := en_a.collider.(Circle); ok
       {
-        if point_in_circle(cursor_pos, circle)
+        if point_circle_overlap(cursor_pos, circle)
         {
           if mouse_btn_just_down(.Right)
           {
@@ -2136,6 +2136,10 @@ entity_collider_update :: proc(en: ^Entity, dt: f32)
 {
   switch &collider in en.collider
   {
+  case v2f32:
+    collider = tt.global_pos(en) + res.entities[en.name].collider.(v2f32)
+    debug_circle(collider, 1)
+
   case Circle:
     collider.origin = tt.global_pos(en) + res.entities[en.name].collider.(Circle).origin
     debug_circle(collider.origin, collider.radius)
@@ -2415,7 +2419,7 @@ entity_state_wander :: proc(en: ^Entity, ctx: ^Entity_State_Context)
       point.y *= -1 if rand.boolean() else 1
       point += en_pos
 
-      if point_in_zone_bounds(point, gm.active_zone) do break
+      if point_on_zone_bounds(point, gm.active_zone) do break
 
       attempts += 1
     }
@@ -2478,7 +2482,7 @@ entity_state_flee :: proc(en: ^Entity, ctx: ^Entity_State_Context)
       point.y *= -1 if rand.boolean() else 1
       point += en_pos
 
-      if point_in_zone_bounds(point, gm.active_zone) do break
+      if point_on_zone_bounds(point, gm.active_zone) do break
     }
 
     flee.point = point
@@ -2618,7 +2622,7 @@ tile_coord_from_idx :: proc(idx: int) -> Tile_Coord
   return {f32(idx % (zone.width / TILE_SIZE)), f32(idx / (zone.width / TILE_SIZE))}
 }
 
-point_in_zone_bounds :: proc(point: v2f32, region: Zone_Name) -> bool
+point_on_zone_bounds :: proc(point: v2f32, region: Zone_Name) -> bool
 {
   gm := get_active_game()
   zone := res.zones[gm.active_zone]
@@ -2628,7 +2632,7 @@ point_in_zone_bounds :: proc(point: v2f32, region: Zone_Name) -> bool
     {0, f32(zone.height)},
   }
 
-  return point_in_bounds(point, bounds)
+  return point_on_bounds(point, bounds)
 }
 
 generate_clump :: proc(kinds: []Entity_Name, count, radius: i32)
