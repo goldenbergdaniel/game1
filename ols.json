@@ -18,11 +18,11 @@
   "enable_checker_only_saved": true,
   "verbose": true,
   "checker_args": "-vet-style -vet-cast",
-  "profile": "main",
+  "profile": "game",
   "profiles":
   [
     {
-      "name": "main", 
+      "name": "game", 
       "checker_path": ["game"]
     }
   ]

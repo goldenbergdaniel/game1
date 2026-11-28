@@ -360,7 +360,7 @@ vk_begin_pass :: proc(pass: Pass)
       imageLayout = .COLOR_ATTACHMENT_OPTIMAL,
       loadOp = vk_image_load_op(color_target.load_op),
       storeOp = vk_image_store_op(color_target.store_op),
-      clearValue = {color={float32=pass.clear_color}},
+      clearValue = {color={float32=color_target.clear_color}},
     })
   }
 
@@ -416,12 +416,6 @@ vk_get_color_target :: proc() -> ^Image
 {
   return &g.swapchain.images[g.frames[g.frame_idx].image_idx]
 }
-
-// @(require_results)
-// vk_get_color_target_format :: proc() -> Image_Format
-// {
-//   return g.device.color_format
-// }
 
 @(require_results)
 vk_get_depth_target :: proc() -> ^Image

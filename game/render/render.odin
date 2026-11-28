@@ -5,7 +5,7 @@ import "../basic/mem"
 import "../platform"
 
 BACKEND :: #config(RENDER_BACKEND, "vulkan")
-#assert(BACKEND == "opengl" || BACKEND == "vulkan")
+#assert(BACKEND == "vulkan")
 
 USE_MAILBOX          :: false
 NUM_FRAMES_IN_FLIGHT :: 2
@@ -27,7 +27,6 @@ Buffer :: struct
   addr:    u64,
   using _: struct #raw_union
   {
-    gl:    GL_Buffer,
     vk:    VK_Buffer,
   },
 }
@@ -39,14 +38,12 @@ Image :: struct
   format:  Image_Format,
   using _: struct #raw_union
   {
-    gl:    GL_Image,
     vk:    VK_Image,
   },
 }
 
 Pipeline :: struct #raw_union
 {
-  gl: GL_Pipeline,
   vk: VK_Pipeline,
 }
 
@@ -60,20 +57,18 @@ Graphics_Pipeline_Desc :: struct
   depth_test_en:        bool,
   stencil_test_en:      bool,
   blend_en:             bool,
-  uniform_names:        []cstring, // NOTE(dg): OpenGL
 }
 
 Pass :: struct
 {
   pipeline:          Pipeline,
-  texture:           i32,
-  vertex_buf:        Buffer,
   index_buf:         ^Buffer,
   color_attachments: [dynamic; 4]struct
   {
     image:           ^Image,
     load_op:         Image_Load_Op,
     store_op:        Image_Store_Op,
+    clear_color:     v4f32,
   },
   depth_attachment:  struct
   {
@@ -81,12 +76,8 @@ Pass :: struct
     load_op:         Image_Load_Op,
     store_op:        Image_Store_Op,
   },
-  projection:        m3x3f32,
-  camera:            m3x3f32,
   viewport:          v4f32,
   scissor:           v4f32,
-  clear_color:       v4f32,
-  light_color:       v4f32,
 }
 
 Image_State :: enum
@@ -155,11 +146,7 @@ init_device :: proc(window: ^platform.Window, perm_arena, frame_arena: ^mem.Aren
   renderer.perm_arena = perm_arena
   renderer.frame_arena = frame_arena
 
-  when BACKEND == "opengl"
-  {
-    gl_init_device(window)
-  }
-  else when BACKEND == "vulkan"
+  when BACKEND == "vulkan"
   {
     vk_init_device(window)
   }
@@ -167,11 +154,7 @@ init_device :: proc(window: ^platform.Window, perm_arena, frame_arena: ^mem.Aren
 
 init_renderer :: proc(textures: []Image)
 {
-  when BACKEND == "opengl"
-  {
-    gl_init_renderer()
-  }
-  else when BACKEND == "vulkan"
+  when BACKEND == "vulkan"
   {
     vk_init_renderer(textures)
   }
@@ -192,11 +175,7 @@ create_buffer :: proc(kind: enum{Storage, Index}, size: uint) -> Buffer
 {
   result: Buffer
 
-  when BACKEND == "opengl"
-  {
-    result.gl = gl_create_buffer(int(size), kind, 0)
-  }
-  else when BACKEND == "vulkan"
+  when BACKEND == "vulkan"
   {
     if kind == .Storage
     {
@@ -220,11 +199,7 @@ create_buffer :: proc(kind: enum{Storage, Index}, size: uint) -> Buffer
 
 write_buffer :: proc(buffer: Buffer, data: rawptr, size, offset: int)
 {
-  when BACKEND == "opengl"
-  {
-    gl_write_buffer(buffer.gl, data, size, offset)
-  }
-  else when BACKEND == "vulkan"
+  when BACKEND == "vulkan"
   {
     mem.copy(buffer.data, rawptr(uintptr(data) + uintptr(offset)), size)
   }
@@ -238,12 +213,7 @@ create_texture :: proc(data: []byte, width, height: int, format: Image_Format) -
   result.height = height
   result.format = format
 
-  when BACKEND == "opengl"
-  {
-    image_format := 4 if format == .R8G8B8A8_SRGB else 1 if format == .R8_SRGB else 0
-    result.gl = gl_create_texture(data, i32(width), i32(height), image_format)
-  }
-  else when BACKEND == "vulkan"
+  when BACKEND == "vulkan"
   {
     result.vk = vk_create_texture(data, u32(width), u32(height), vk_image_format_from_base(format))
   }
@@ -256,11 +226,7 @@ create_graphics_pipeline :: proc(desc: Graphics_Pipeline_Desc) -> Pipeline
 {
   result: Pipeline
 
-  when BACKEND == "opengl"
-  {
-    result.gl = gl_create_pipeline(desc)
-  }
-  else when BACKEND == "vulkan"
+  when BACKEND == "vulkan"
   {
     result.vk = vk_create_graphics_pipeline(desc)
   }
@@ -273,11 +239,7 @@ draw :: proc(vertex_count, instance_count, first_vertex, first_instance: uint)
   if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
   if !renderer.pass_open do log.panic("[render]: No active render pass!\n")
   
-  when BACKEND == "opengl"
-  {
-    gl_draw(count)
-  }
-  else when BACKEND == "vulkan"
+  when BACKEND == "vulkan"
   {
     vk_draw(vertex_count, instance_count, first_vertex, first_instance)
   }
@@ -297,7 +259,7 @@ draw_indexed :: proc(index_count, instance_count, first_index, first_instance: u
 begin_frame :: proc()
 {
   if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
-
+  
   when BACKEND == "vulkan"
   {
     renderer.frame_cmd.vk = vk_begin_frame(renderer.frame_arena)
@@ -307,7 +269,7 @@ begin_frame :: proc()
 end_frame :: proc()
 {
   if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
-
+  
   when BACKEND == "vulkan"
   {
     vk_end_frame()
@@ -324,19 +286,7 @@ begin_pass :: proc(pass: Pass)
   renderer.pass_open = true
   renderer.pass = pass
 
-  if pass.light_color.a == 0
-  {
-    renderer.pass.light_color = {1, 1, 1, 1}
-  }
-
-  when BACKEND == "opengl"
-  {
-    if pass.clear_color.a > 0
-    {
-      gl_clear(pass.clear_color)
-    }
-  }
-  else when BACKEND == "vulkan"
+  when BACKEND == "vulkan"
   {
     vk_begin_pass(renderer.pass)
   }

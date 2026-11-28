@@ -8,23 +8,15 @@ import "core:os"
 import "ext:sdl"
 import imgui "ext:dear_imgui"
 import imgui_sdl "ext:dear_imgui/imgui_impl_sdl3"
-import imgui_gl "ext:dear_imgui/imgui_impl_opengl3"
 import imgui_vk "ext:dear_imgui/imgui_impl_vulkan"
 import "../basic/mem"
 
 Window :: struct
 {
-  handle:       ^sdl.Window,
-  desc:					Window_Desc,
-  imio_handle:  ^imgui.IO,
-  render_ctx:   struct #raw_union
-  {
-    gl:         struct
-    {
-      ctx:  		sdl.GLContext,
-    },
-  },
-  should_close: bool,
+  handle:       		^sdl.Window,
+  desc:							Window_Desc,
+  imio_handle:  		^imgui.IO,
+  should_close: 		bool,
 	update_swapchain: bool,
 }
 
@@ -44,7 +36,7 @@ Window_Desc :: struct #all_or_none
   width:  	int,
   height: 	int,
   props:  	bit_set[Window_Props],
-  renderer:	enum{OpenGL, Vulkan},
+  renderer:	enum{Vulkan},
 }
 
 Event :: struct
@@ -95,21 +87,7 @@ create_window :: proc(desc: Window_Desc, arena: ^mem.Arena) -> Window
 	}
 	else
 	{
-		if desc.renderer == .Vulkan
-		{
-			window_flags += {.VULKAN}
-		}
-		else
-		{
-			window_flags += {.OPENGL}
-			sdl.GL_SetAttribute(.CONTEXT_MAJOR_VERSION, 4)
-			sdl.GL_SetAttribute(.CONTEXT_MINOR_VERSION, 6)
-			sdl.GL_SetAttribute(.RED_SIZE, 8)
-			sdl.GL_SetAttribute(.GREEN_SIZE, 8)
-			sdl.GL_SetAttribute(.BLUE_SIZE, 8)
-			sdl.GL_SetAttribute(.DOUBLEBUFFER, 1)
-			sdl.GL_SetAttribute(.MULTISAMPLESAMPLES, 2)
-		}
+		window_flags += {.VULKAN}
 	}
 
 	for prop in desc.props
@@ -127,27 +105,6 @@ create_window :: proc(desc: Window_Desc, arena: ^mem.Arena) -> Window
   title_cstr := strings.clone_to_cstring(desc.title, mem.allocator(scratch.arena))
 	sdl_window := sdl.CreateWindow(title_cstr, i32(desc.width), i32(desc.height), window_flags)
 
-	if desc.renderer == .OpenGL
-	{
-		gl_ctx := sdl.GL_CreateContext(sdl_window)
-		sdl.GL_MakeCurrent(sdl_window, gl_ctx)
-
-		swap_mode: i32 = .Vsync in desc.props ? -1 : 0
-		if !sdl.GL_SetSwapInterval(swap_mode) && swap_mode == -1
-		{
-			log.warn("[platform]: Adaptive vsync is not available. Falling back to regular vsync.\n")
-			sdl.GL_SetSwapInterval(1)
-		}
-
-		when false
-		{
-			log.infof("[platform]: SDL version: %i\n", sdl.GetVersion())
-			log.infof("[platform]: Dear ImGui version: %s\n", imgui.GetVersion())
-		}
-
-		result.render_ctx.gl.ctx = gl_ctx
-	}
-
 	result.handle = sdl_window
 
 	return result
@@ -157,13 +114,10 @@ destroy_window :: proc(window: ^Window)
 {
 	switch window.desc.renderer
 	{
-	case .OpenGL:
-		imgui_gl.Shutdown()
-		imgui_sdl.Shutdown()
-		imgui.DestroyContext()
-
 	case .Vulkan:
-		// Not implemented
+		// imgui_gl.Shutdown()
+		// imgui_sdl.Shutdown()
+		// imgui.DestroyContext()
 	}
 
 	sdl.DestroyWindow(window.handle)
@@ -202,14 +156,6 @@ window_get_size_in_pixels :: proc(window: ^Window) -> [2]f32
 	}
 }
 
-window_draw :: proc(window: ^Window)
-{
-	if window.desc.renderer == .OpenGL
-	{
-		sdl.GL_SwapWindow(window.handle)
-	}
-}
-
 window_pump_events :: proc(window: ^Window)
 {
   poll_event :: proc(window: ^Window, event: ^Event) -> bool
@@ -222,15 +168,12 @@ window_pump_events :: proc(window: ^Window)
 
 		switch window.desc.renderer
 		{
-		case .OpenGL:
-	  	imgui_sdl.ProcessEvent(&sdl_event)
-	  	if window.imio_handle.WantCaptureMouse && event.mouse_btn_kind != .Nil
-	  	{
-	  		event.kind = .Nil
-	  	}
-
 		case .Vulkan:
-			// Not implemented
+	  	// imgui_sdl.ProcessEvent(&sdl_event)
+	  	// if window.imio_handle.WantCaptureMouse && event.mouse_btn_kind != .Nil
+	  	// {
+	  	// 	event.kind = .Nil
+	  	// }
 		}
 
   	return result
@@ -262,14 +205,12 @@ window_init_imgui :: proc(window: ^Window)
 {
 	switch window.desc.renderer
 	{
-	case .OpenGL:
+	case .Vulkan:
 		imgui.CreateContext()
 		imgui.StyleColorsDark()
-		imgui_sdl.InitForOpenGL(window.handle, window.render_ctx.gl.ctx)
-		imgui_gl.Init()
+		// imgui_sdl.InitForOpenGL(window.handle, window.render_ctx.gl.ctx)
+		// imgui_gl.Init()
 		window.imio_handle = imgui.GetIO()
-
-	case .Vulkan:
 
 	}
 }
@@ -324,7 +265,7 @@ vk_create_surface :: sdl.Vulkan_CreateSurface
 
 imgui_begin :: proc()
 {
-  imgui_gl.NewFrame()
+  // imgui_gl.NewFrame()
   imgui_sdl.NewFrame()
   imgui.NewFrame()
 }
@@ -332,8 +273,7 @@ imgui_begin :: proc()
 imgui_end :: proc()
 {
   imgui.Render()
-  imgui_gl.RenderDrawData(imgui.GetDrawData())
+  // imgui_gl.RenderDrawData(imgui.GetDrawData())
 }
 
-gl_set_proc_address :: sdl.gl_set_proc_address
 vk_get_proc_address :: sdl.Vulkan_GetVkGetInstanceProcAddr

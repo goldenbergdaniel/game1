@@ -206,7 +206,7 @@ game_start :: proc(gm: ^Game)
 
 game_quit :: proc(gm: ^Game) {}
 
-game_update :: proc(gm: ^Game, dt: f32)
+game_tick :: proc(gm: ^Game, dt: f32)
 {
   set_active_game(gm)
 
@@ -222,9 +222,9 @@ game_update :: proc(gm: ^Game, dt: f32)
     window_size = platform.window_get_size(&user.window), 
     cursor_pos = platform.get_cursor_position(),
     mouse_btn_down = {
-      .Left = platform.input.mouse_btns[.Left],
-      .Right = platform.input.mouse_btns[.Right],
-      .Middle = platform.input.mouse_btns[.Middle],
+      .Left = platform.get_input_state().mouse_btns[.Left],
+      .Right = platform.get_input_state().mouse_btns[.Right],
+      .Middle = platform.get_input_state().mouse_btns[.Middle],
     },
   })
 
@@ -1072,136 +1072,12 @@ game_update :: proc(gm: ^Game, dt: f32)
 
   ui.end_tree(dt)
 
-  gm.prev_keys = platform.input.keys
-  gm.prev_mouse_btns = platform.input.mouse_btns
+  gm.prev_keys = platform.get_input_state().keys
+  gm.prev_mouse_btns = platform.get_input_state().mouse_btns
 
   clear(&global.temp.noise_sources)
   free_finished_sounds()
   mem.arena_clear(&global.frame_arena)
-
-  set_active_game(nil)
-}
-
-game_render :: proc(gm: ^Game)
-{
-  set_active_game(gm)
-
-  window_size := platform.window_get_size(&user.window)
-
-  render.transition_image(render.get_color_target(), .Color_Attachment)
-
-  render.begin_pass({
-    pipeline = res.pipelines[.Sprite],
-    color_attachments = {{
-      image = render.get_color_target(),
-      load_op = .Clear,
-      store_op = .Store,
-    }},
-    // texture = i32(Texture_Name.Ground),
-    // vertex_buf = d_st.vertex_buffer,
-    index_buf = &d_st.sprite_index_buf,
-    // camera = vmath.transform_3x3f(-gm.camera.pos, gm.camera.rot, gm.camera.scl),
-    // projection = vmath.orthographic(0, VIEWPORT_WIDTH, 0, VIEWPORT_HEIGHT),
-    viewport = user.viewport,
-    scissor = {0, 0, window_size.x, window_size.y},
-    clear_color = {0, 0, 0, 1},
-    // light_color = gm.light_color,
-  })
-
-  d_st.push_data.xform = vmath.IDENTITY_3X3F
-  d_st.push_data.xform[1][1] *= -1
-  d_st.push_data.xform *= vmath.orthographic(0, VIEWPORT_WIDTH, 0, VIEWPORT_HEIGHT)
-  d_st.push_data.xform *= vmath.transform_3x3f(-gm.camera.pos, gm.camera.rot, gm.camera.scl)
-  d_st.push_data.light_color = gm.light_color
-  d_st.push_data.vertex_buf = d_st.sprite_vertex_buf.addr
-  render.push_data(&d_st.push_data, size_of(d_st.push_data))
-
-  draw_ground({0, 0}, {MAP_SIZE, MAP_SIZE})
-
-  // - Draw region ---
-  // for tile_idx in 0..<len(gm.tiles)
-  // {
-  //   tile := &gm.tiles[tile_idx]
-  //   if tile.sprite != .Nil
-  //   {
-  //     pos := cast(v2f32) tile_coord_from_idx(tile_idx)
-  //     pos *= TILE_SIZE
-  //     // pos += ({REGION_SPAN, REGION_SPAN}) * v2f32(region_coord)
-  //     pos += {TILE_SIZE/2.0, TILE_SIZE/2.0}
-
-  //     draw_sprite(tile.sprite, pos, scl={1.01, 1.01}, rot=f32(tile.rot))
-  //   }
-  // }
-
-  // TODO(dg): Have one array of render objects so that entities,
-  //           particles, and other objects can be sorted together.
-
-  @(static)
-  en_targets: [MAX_ENTITIES]^Entity
-  en_targets_cnt: int
-  for i in 0..<MAX_ENTITIES do if gm.entities[i].flags.render
-  {
-    en_targets[en_targets_cnt] = &gm.entities[i]
-    en_targets_cnt += 1
-  }
-
-  slice.stable_sort_by(en_targets[:en_targets_cnt], proc(i, j: ^Entity) -> bool {
-    if i.z_layer == j.z_layer
-    {
-      return i.z_index < j.z_index
-    }
-    else
-    {
-      return i.z_layer < j.z_layer
-    }
-  })
-
-  // slice.sort_by(en_targets[:en_targets_cnt], proc(i, j: ^Entity) -> bool {
-  //   if i.z_layer == j.z_layer
-  //   {
-  //     return tt.global_pos(i).y < tt.global_pos(j).y
-  //   }
-  //   else
-  //   {
-  //     return i.z_layer < j.z_layer
-  //   }
-  // })
-
-  // - Draw entities ---
-  for en in en_targets[:en_targets_cnt]
-  {
-    flip: v2f32
-    flip.x = -1 if en.flip_h else 1
-    flip.y = -1 if en.flip_v else 1
-
-    en_pos := tt.global_pos(en)
-    en_scl := tt.global_scl(en)
-    en_rot := tt.global_rot(en)
-
-    draw_sprite(en.sprite, en_pos, en_scl * flip, en_rot, en.tint, en.color)
-  }
-
-  // - Draw particle ---
-  for &par in gm.particles do if .Render in par.props
-  {
-    draw_sprite(par.sprite, par.pos, par.scl, par.rot, par.tint, par.color)
-  }
-
-  // - Draw debug entities ---
-  if global.debug.enabled
-  {
-    for &den in gm.debug_entities do if den.flags.render
-    {
-      den_pos := tt.global_pos(den)
-      den_scl := tt.global_scl(den)
-      den_rot := tt.global_rot(den)
-
-      draw_sprite(den.sprite, den_pos, den_scl, den_rot, den.tint, den.color)
-    }
-  }
-
-  d_flush_sprite()
-  render.end_pass()
 
   set_active_game(nil)
 }
@@ -1216,7 +1092,6 @@ interpolate_games :: proc(curr_gm, prev_gm, res_gm: ^Game, alpha: f32)
   prev_tt := &prev_gm.transform_tree
 
   res_gm.camera.pos = vmath.lerp(prev_gm.camera.pos, curr_gm.camera.pos, alpha)
-  // res_gm.camera.pos = prev_gm.camera.pos
 
   // - Interpolate entities ---
   for i in 1..<len(res_gm.entities)

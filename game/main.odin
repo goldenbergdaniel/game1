@@ -31,15 +31,12 @@ Screen :: enum
 {
   Main_Menu,
   Game,
-  Vulkan_Test,
 }
 
 user: User
 
 update_start_tick, update_end_tick: time.Tick
 render_start_tick, render_end_tick: time.Tick
-
-vk_state: VK_State
 
 main :: proc()
 {
@@ -56,18 +53,8 @@ main :: proc()
     procedure = logger_proc,
   }
 
-  arena_err: mem.Allocator_Error
-  arena_err = mem.arena_init_static(&user.perm_arena)
-  if arena_err != nil
-  {
-    log.fatalf("[game]: Failed to create arena! (%v)\n", arena_err)
-  }
-
-  arena_err = mem.arena_init_growing(&user.frame_arena)
-  if arena_err != nil
-  {
-    log.fatalf("[game]: Failed to create arena! (%v)\n", arena_err)
-  }
+  _ = mem.arena_init_static(&user.perm_arena)
+  _ = mem.arena_init_growing(&user.frame_arena)
 
   window_desc := platform.Window_Desc{
     title = "GAME",
@@ -77,27 +64,25 @@ main :: proc()
     renderer = .Vulkan,
   }
   user.window = platform.create_window(window_desc, &user.perm_arena)
-  defer platform.destroy_window(&user.window)
-
-  user.screen = .Game
 
   render.init_device(&user.window, &user.perm_arena, &user.frame_arena)
 
   init_resources(&user.perm_arena)
   init_draw()
-  vk_init(&vk_state)
 
-  platform.window_init_imgui(&user.window)
+  // platform.window_init_imgui(&user.window)
   
   init_audio()
   init_global()
 
   game_init(&curr_game)
-  game_start(&curr_game)
 
   ui.tree_init(&user.gui_tree, 1024, &user.perm_arena, &global.gui_temp_arena)
-
   gui_init(&user.gui_tree)
+
+  game_start(&curr_game)
+
+  user.screen = .Game
 
   elapsed_time, accumulator: f64
   start_tick := time.tick_now()
@@ -153,7 +138,7 @@ main :: proc()
     curr_time := time.duration_seconds(time.tick_since(start_tick))
     frame_time := curr_time - elapsed_time
     elapsed_time = curr_time
-    gui_update(&user.gui_tree, f32(frame_time))
+    gui_tick(&user.gui_tree, f32(frame_time))
 
     if user.screen == .Game
     {
@@ -164,7 +149,7 @@ main :: proc()
       for tick_idx in 0..<num_ticks
       {
         game_copy(&prev_game, &curr_game)
-        game_update(&curr_game, TIME_STEP * curr_game.t_mult)
+        game_tick(&curr_game, TIME_STEP * curr_game.t_mult)
 
         curr_game.t += TIME_STEP * curr_game.t_mult
       }
@@ -179,21 +164,18 @@ main :: proc()
     switch user.screen
     {
     case .Main_Menu:
-      draw_ui(&user.gui_tree)
+      ui_draw(&user.gui_tree)
 
     case .Game:
       alpha := accumulator / TIME_STEP
       interpolate_games(&curr_game, &prev_game, &res_game, f32(alpha))
       if res_game.started
       {
-        game_render(&res_game)
-        draw_ui(&global.wui_tree, res_game.camera.pos, window_size / {VIEWPORT_WIDTH, VIEWPORT_HEIGHT})
+        game_draw(&res_game)
+        ui_draw(&global.wui_tree, res_game.camera.pos, window_size / {VIEWPORT_WIDTH, VIEWPORT_HEIGHT})
       }
 
-      draw_ui(&user.gui_tree)
-
-    case .Vulkan_Test:
-      vk_render(&vk_state)
+      ui_draw(&user.gui_tree)
     }
 
     render.end_frame()
@@ -207,14 +189,15 @@ main :: proc()
     //   platform.imgui_end()
     // }
 
-    prev_keys = platform.input.keys
-    // platform.window_draw(&user.window)
+    prev_keys = platform.get_input_state().keys
 
     if user.window.should_close
     {
       game_quit(&curr_game)
     }
   }
+  
+  platform.destroy_window(&user.window)
 }
 
 logger_proc :: proc(

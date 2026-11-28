@@ -106,7 +106,8 @@ Mouse_Btn_Kind :: enum
   Side2,
 }
 
-input: ^Input = &{}
+@(private)
+input: Input
 
 sdl_key_map := #partial #sparse [sdl.Scancode]Key_Kind{
 	.A 				 		= .A,
@@ -193,6 +194,7 @@ sdl_mouse_btn_map := [?]Mouse_Btn_Kind{
   5 = .Side2,
 }
 
+@(require_results)
 sdl_translate_event :: proc(sdl_event: ^sdl.Event) -> Event
 {
 	result: Event
@@ -318,4 +320,10 @@ consume_input :: proc(input: Input_Source)
   case Key_Kind:       consume_key(v)
   case Mouse_Btn_Kind: consume_mouse_btn(v)
   }
+}
+
+@(require_results)
+get_input_state :: proc() -> Input
+{
+  return input
 }

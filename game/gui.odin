@@ -26,16 +26,16 @@ gui_init :: proc(tree: ^ui.Tree)
 }
 
 @(private="package")
-gui_update :: proc(tree: ^ui.Tree, dt: f32)
+gui_tick :: proc(tree: ^ui.Tree, dt: f32)
 {
   ui.begin_tree(tree, {
     background_color = {0.0252, 0.0252, 0.0252, 1.0},
     window_size = platform.window_get_size(&user.window), 
     cursor_pos = platform.get_cursor_position(),
     mouse_btn_down = {
-      .Left = platform.input.mouse_btns[.Left],
-      .Right = platform.input.mouse_btns[.Right],
-      .Middle = platform.input.mouse_btns[.Middle],
+      .Left = platform.get_input_state().mouse_btns[.Left],
+      .Right = platform.get_input_state().mouse_btns[.Right],
+      .Middle = platform.get_input_state().mouse_btns[.Middle],
     },
   })
 
@@ -65,6 +65,7 @@ gui_update :: proc(tree: ^ui.Tree, dt: f32)
     if (ui.P(ui.text("© 2026 Daniel Goldenberg")))
     {
       ui.layout_text_size(1)
+      ui.layout_text_color({1, 1, 1})
     }
   }
   else if user.screen == .Game
@@ -154,6 +155,7 @@ ui_options_menu :: proc()
   if (ui.P(ui.text("Options")))
   {
     ui.layout_text_size(4)
+    ui.layout_text_color({1, 1, 1})
   }
 
   ui.spacer(ui.px(0), ui.pct(0.05))
@@ -180,7 +182,7 @@ ui_options_menu :: proc()
         @(static)
         states := [2]string{"OFF", "ON"}
         @(static)
-        colors := [2][3]f32{{0.9, 0.1, 0.1}, {0.1, 0.9, 0.1}}
+        colors := [2][3]f32{{0.7, 0.1, 0.1}, {0.1, 0.7, 0.1}}
 
         button_state := states[0 if box_counters[i] % 2 == 0 else 1]
         button_color := colors[0 if box_counters[i] % 2 == 0 else 1]
@@ -256,7 +258,7 @@ ui_slider :: proc(label: string, value: ^f32, discrete: bool)
     {
       ui.layout_width(ui.pct(value^))
       ui.layout_height(ui.pct(1.0))
-      ui.layout_color({0.4, 0.4, 0.8, 1.0})
+      ui.layout_color({0.3, 0.3, 0.6, 1.0})
     }
 
     if ui.P(ui.box("SliderText"))

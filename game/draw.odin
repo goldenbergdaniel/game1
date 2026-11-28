@@ -5,18 +5,19 @@ import "basic/vmath"
 import "basic/mem"
 import "platform"
 import "render"
+import tt "transform_tree"
 import "ui"
 
-D_MAX_VERTEX_COUNT :: 40000
-D_MAX_INDEX_COUNT  :: D_MAX_VERTEX_COUNT * 1.5
+MAX_VERTEX_COUNT :: 40000
+MAX_INDEX_COUNT  :: MAX_VERTEX_COUNT * 1.5
 
-D_Vertex :: union
+Vertex :: union
 {
-  D_Sprite_Vertex,
-  D_GUI_Vertex,
+  Sprite_Vertex,
+  GUI_Vertex,
 }
 
-D_Sprite_Vertex :: struct
+Sprite_Vertex :: struct
 {
   pos:   v2f32,
   tint:  v4f32,
@@ -25,25 +26,19 @@ D_Sprite_Vertex :: struct
   tex:   u32,
 }
 
-D_GUI_Vertex :: struct
-{
-  pos:   v2f32,
-  tint:  v4f32,
-  color: v4f32,
-  uv:    v2f32,
-  tex:   u32,
-}
+GUI_Vertex :: distinct Sprite_Vertex
 
-D_State :: struct
+Draw_State :: struct
 {
-  sprite_vertices:   [dynamic; D_MAX_VERTEX_COUNT]D_Sprite_Vertex,
-  sprite_indices:    [dynamic; D_MAX_INDEX_COUNT]u16,
-  gui_vertices:      [dynamic; D_MAX_VERTEX_COUNT]D_GUI_Vertex,
-  gui_indices:       [dynamic; D_MAX_INDEX_COUNT]u16,
+  sprite_vertices:   [dynamic; MAX_VERTEX_COUNT]Sprite_Vertex,
+  sprite_indices:    [dynamic; MAX_INDEX_COUNT]u16,
+  gui_vertices:      [dynamic; MAX_VERTEX_COUNT]GUI_Vertex,
+  gui_indices:       [dynamic; MAX_INDEX_COUNT]u16,
   sprite_vertex_buf: render.Buffer,
   sprite_index_buf:  render.Buffer,
   gui_vertex_buf:    render.Buffer,
   gui_index_buf:     render.Buffer,
+  pipeline:          render.Pipeline,
   push_data:         struct
   {
     xform:           m3x3f32,
@@ -52,44 +47,22 @@ D_State :: struct
   },  
 }
 
-d_st: D_State
+draw_st: Draw_State
 
 init_draw :: proc()
 {
   render.init_renderer(slice.enumerated_array(&res.textures))
 
-  d_st.sprite_vertex_buf = render.create_buffer(.Storage, size_of(d_st.sprite_vertices))
-  d_st.sprite_index_buf = render.create_buffer(.Index, cap(d_st.sprite_indices) * size_of(u16))
+  draw_st.sprite_vertex_buf = render.create_buffer(.Storage, size_of(draw_st.sprite_vertices))
+  draw_st.sprite_index_buf = render.create_buffer(.Index, cap(draw_st.sprite_indices) * size_of(u16))
 
-  d_st.gui_vertex_buf = render.create_buffer(.Storage, size_of(d_st.sprite_vertices))
-  d_st.gui_index_buf = render.create_buffer(.Index, cap(d_st.sprite_indices) * size_of(u16))
+  draw_st.gui_vertex_buf = render.create_buffer(.Storage, size_of(draw_st.sprite_vertices))
+  draw_st.gui_index_buf = render.create_buffer(.Index, cap(draw_st.sprite_indices) * size_of(u16))
 
-  // res.pipelines[.Sprite] = render.create_graphics_pipeline({
-  //   vert_shader_src = #load("../res/shaders/sprite.vert.glsl"),
-  //   frag_shader_src = #load("../res/shaders/sprite.frag.glsl"),
-  //   uniform_names = {"u_tex", "u_light"},
-  // })
-
-  // res.pipelines[.GUI] = render.create_graphics_pipeline({
-  //   vert_shader_src = #load("../res/shaders/gui.vert.glsl"),
-  //   frag_shader_src = #load("../res/shaders/gui.frag.glsl"),
-  //   uniform_names = {"u_tex", "u_fnt"},
-  // })
-
-  res.pipelines[.Sprite] = render.create_graphics_pipeline({
+  draw_st.pipeline = render.create_graphics_pipeline({
     vert_shader_src = #load("shaders/out/shader.vert.spv"),
     frag_shader_src = #load("shaders/out/shader.frag.spv"),
-    push_data_size = size_of(d_st.push_data),
-    color_attachment_fmt = render.get_color_target().format,
-    depth_test_en = false,
-    stencil_test_en = false,
-    blend_en = true,
-  })
-
-  res.pipelines[.GUI] = render.create_graphics_pipeline({
-    vert_shader_src = #load("shaders/out/shader.vert.spv"),
-    frag_shader_src = #load("shaders/out/shader.frag.spv"),
-    push_data_size = size_of(d_st.push_data),
+    push_data_size = size_of(draw_st.push_data),
     color_attachment_fmt = render.get_color_target().format,
     depth_test_en = false,
     stencil_test_en = false,
@@ -97,63 +70,63 @@ init_draw :: proc()
   })
 }
 
-d_flush_sprite :: proc()
+flush_sprite_vertices :: proc()
 {
-  render.write_buffer(d_st.sprite_vertex_buf, 
-                      raw_data(d_st.sprite_vertices[:]), 
-                      len(d_st.sprite_vertices) * size_of(D_Sprite_Vertex), 
+  render.write_buffer(draw_st.sprite_vertex_buf, 
+                      raw_data(draw_st.sprite_vertices[:]), 
+                      len(draw_st.sprite_vertices) * size_of(Sprite_Vertex), 
                       0)
 
-  render.write_buffer(d_st.sprite_index_buf, 
-                      raw_data(d_st.sprite_indices[:]), 
-                      len(d_st.sprite_indices) * size_of(u16), 
+  render.write_buffer(draw_st.sprite_index_buf, 
+                      raw_data(draw_st.sprite_indices[:]), 
+                      len(draw_st.sprite_indices) * size_of(u16), 
                       0)
 
-  render.draw_indexed(len(d_st.sprite_indices), 1, 0, 0)
+  render.draw_indexed(len(draw_st.sprite_indices), 1, 0, 0)
 
-  clear(&d_st.sprite_vertices)
-  clear(&d_st.sprite_indices)
+  clear(&draw_st.sprite_vertices)
+  clear(&draw_st.sprite_indices)
 }
 
-d_flush_gui :: proc()
+flush_gui_vertices :: proc()
 {
-  render.write_buffer(d_st.gui_vertex_buf, 
-                      raw_data(d_st.gui_vertices[:]), 
-                      len(d_st.gui_vertices) * size_of(D_GUI_Vertex), 
+  render.write_buffer(draw_st.gui_vertex_buf, 
+                      raw_data(draw_st.gui_vertices[:]), 
+                      len(draw_st.gui_vertices) * size_of(GUI_Vertex), 
                       0)
 
-  render.write_buffer(d_st.gui_index_buf, 
-                      raw_data(d_st.gui_indices[:]), 
-                      len(d_st.gui_indices) * size_of(u16), 
+  render.write_buffer(draw_st.gui_index_buf, 
+                      raw_data(draw_st.gui_indices[:]), 
+                      len(draw_st.gui_indices) * size_of(u16), 
                       0)
 
-  render.draw_indexed(len(d_st.gui_indices), 1, 0, 0)
+  render.draw_indexed(len(draw_st.gui_indices), 1, 0, 0)
 
-  clear(&d_st.gui_vertices)
-  clear(&d_st.gui_indices)
+  clear(&draw_st.gui_vertices)
+  clear(&draw_st.gui_indices)
 }
 
-d_push_vertex :: proc(vertex: D_Vertex)
+push_vertex :: proc(vertex: Vertex)
 {
   switch v in vertex
   {
-  case D_Sprite_Vertex:
-    if len(d_st.sprite_vertices) == cap(d_st.sprite_vertices)
+  case Sprite_Vertex:
+    if len(draw_st.sprite_vertices) == cap(draw_st.sprite_vertices)
     {
-      d_flush_sprite()
+      flush_sprite_vertices()
     }
-    append(&d_st.sprite_vertices, v)
+    append(&draw_st.sprite_vertices, v)
 
-  case D_GUI_Vertex:
-    if len(d_st.gui_vertices) == cap(d_st.gui_vertices)
+  case GUI_Vertex:
+    if len(draw_st.gui_vertices) == cap(draw_st.gui_vertices)
     {
-      d_flush_gui()
+      flush_gui_vertices()
     }
-    append(&d_st.gui_vertices, v)
+    append(&draw_st.gui_vertices, v)
   }
 }
 
-d_push_sprite_indices :: proc()
+push_sprite_indices :: proc()
 {
   @(static)
   layout: [6]u16 = {
@@ -161,15 +134,15 @@ d_push_sprite_indices :: proc()
     1, 2, 3,
   }
 
-  offset := cast(u16) len(d_st.sprite_vertices) - 4
+  offset := cast(u16) len(draw_st.sprite_vertices) - 4
 
   for i in layout
   {
-    append(&d_st.sprite_indices, i + offset)
+    append(&draw_st.sprite_indices, i + offset)
   }
 }
 
-d_push_gui_indices :: proc()
+push_gui_indices :: proc()
 {
   @(static)
   layout: [6]u16 = {
@@ -177,11 +150,11 @@ d_push_gui_indices :: proc()
     1, 2, 3,
   }
 
-  offset := cast(u16) len(d_st.gui_vertices) - 4
+  offset := cast(u16) len(draw_st.gui_vertices) - 4
 
   for i in layout
   {
-    append(&d_st.gui_indices, i + offset)
+    append(&draw_st.gui_indices, i + offset)
   }
 }
 
@@ -206,11 +179,11 @@ draw_ground :: proc(pos, dim: v2f32)
   p3 := xform * v3f32{1, 1, 1}
   p4 := xform * v3f32{0, 1, 1}
 
-  d_push_vertex(D_Sprite_Vertex{p1.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 0}, u32(Texture_Name.Ground)})
-  d_push_vertex(D_Sprite_Vertex{p2.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 0}, u32(Texture_Name.Ground)})
-  d_push_vertex(D_Sprite_Vertex{p3.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 1}, u32(Texture_Name.Ground)})
-  d_push_vertex(D_Sprite_Vertex{p4.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 1}, u32(Texture_Name.Ground)})
-  d_push_sprite_indices()
+  push_vertex(Sprite_Vertex{p1.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 0}, u32(Texture_Name.Ground)})
+  push_vertex(Sprite_Vertex{p2.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 0}, u32(Texture_Name.Ground)})
+  push_vertex(Sprite_Vertex{p3.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 1}, u32(Texture_Name.Ground)})
+  push_vertex(Sprite_Vertex{p4.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 1}, u32(Texture_Name.Ground)})
+  push_sprite_indices()
 }
 
 draw_sprite :: proc(
@@ -241,11 +214,11 @@ draw_sprite :: proc(
                                         sprite_data.coord, 
                                         sprite_data.size)
 
-  d_push_vertex(D_Sprite_Vertex{p1.xy, tint, color, tl, u32(Texture_Name.Sprite_Atlas)})
-  d_push_vertex(D_Sprite_Vertex{p2.xy, tint, color, tr, u32(Texture_Name.Sprite_Atlas)})
-  d_push_vertex(D_Sprite_Vertex{p3.xy, tint, color, br, u32(Texture_Name.Sprite_Atlas)})
-  d_push_vertex(D_Sprite_Vertex{p4.xy, tint, color, bl, u32(Texture_Name.Sprite_Atlas)})
-  d_push_sprite_indices()
+  push_vertex(Sprite_Vertex{p1.xy, tint, color, tl, u32(Texture_Name.Sprite_Atlas)})
+  push_vertex(Sprite_Vertex{p2.xy, tint, color, tr, u32(Texture_Name.Sprite_Atlas)})
+  push_vertex(Sprite_Vertex{p3.xy, tint, color, br, u32(Texture_Name.Sprite_Atlas)})
+  push_vertex(Sprite_Vertex{p4.xy, tint, color, bl, u32(Texture_Name.Sprite_Atlas)})
+  push_sprite_indices()
 }
 
 draw_gui_quad :: proc(
@@ -276,11 +249,11 @@ draw_gui_quad :: proc(
                                         sprite_data.coord, 
                                         sprite_data.size)
 
-  d_push_vertex(D_GUI_Vertex{p1.xy, tint, color, tl, u32(Texture_Name.Sprite_Atlas)})
-  d_push_vertex(D_GUI_Vertex{p2.xy, tint, color, tr, u32(Texture_Name.Sprite_Atlas)})
-  d_push_vertex(D_GUI_Vertex{p3.xy, tint, color, br, u32(Texture_Name.Sprite_Atlas)})
-  d_push_vertex(D_GUI_Vertex{p4.xy, tint, color, bl, u32(Texture_Name.Sprite_Atlas)})
-  d_push_gui_indices()
+  push_vertex(GUI_Vertex{p1.xy, tint, color, tl, u32(Texture_Name.Sprite_Atlas)})
+  push_vertex(GUI_Vertex{p2.xy, tint, color, tr, u32(Texture_Name.Sprite_Atlas)})
+  push_vertex(GUI_Vertex{p3.xy, tint, color, br, u32(Texture_Name.Sprite_Atlas)})
+  push_vertex(GUI_Vertex{p4.xy, tint, color, bl, u32(Texture_Name.Sprite_Atlas)})
+  push_gui_indices()
 }
 
 
@@ -323,11 +296,11 @@ draw_text :: proc(
     p3 := xform * v3f32{1, 1, 1}
     p4 := xform * v3f32{0, 1, 1}
 
-    d_push_vertex(D_GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
-    d_push_vertex(D_GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
-    d_push_vertex(D_GUI_Vertex{p3.xy, {1, 1, 1, 1}, color, br, u32(Texture_Name.Glyph_Atlas)})
-    d_push_vertex(D_GUI_Vertex{p4.xy, {1, 1, 1, 1}, color, bl, u32(Texture_Name.Glyph_Atlas)})
-    d_push_gui_indices()
+    push_vertex(GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
+    push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
+    push_vertex(GUI_Vertex{p3.xy, {1, 1, 1, 1}, color, br, u32(Texture_Name.Glyph_Atlas)})
+    push_vertex(GUI_Vertex{p4.xy, {1, 1, 1, 1}, color, bl, u32(Texture_Name.Glyph_Atlas)})
+    push_gui_indices()
   }
 }
 
@@ -371,21 +344,142 @@ draw_decorated_text :: proc(
         p3 := xform * v3f32{1, 1, 1}
         p4 := xform * v3f32{0, 1, 1}
 
-        d_push_vertex(D_GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
-        d_push_vertex(D_GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
-        d_push_vertex(D_GUI_Vertex{p3.xy, {1, 1, 1, 1}, color, br, u32(Texture_Name.Glyph_Atlas)})
-        d_push_vertex(D_GUI_Vertex{p4.xy, {1, 1, 1, 1}, color, bl, u32(Texture_Name.Glyph_Atlas)})
-        d_push_gui_indices()
+        push_vertex(GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
+        push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
+        push_vertex(GUI_Vertex{p3.xy, {1, 1, 1, 1}, color, br, u32(Texture_Name.Glyph_Atlas)})
+        push_vertex(GUI_Vertex{p4.xy, {1, 1, 1, 1}, color, bl, u32(Texture_Name.Glyph_Atlas)})
+        push_gui_indices()
       }
     }
   }
 }
 
 
+// Game //////////////////////////////////////////////////////////////////////////////////
+
+
+game_draw :: proc(gm: ^Game)
+{
+  set_active_game(gm)
+
+  window_size := platform.window_get_size(&user.window)
+
+  render.transition_image(render.get_color_target(), .Color_Attachment)
+
+  render.begin_pass({
+    pipeline = draw_st.pipeline,
+    color_attachments = {{
+      image = render.get_color_target(),
+      load_op = .Clear,
+      store_op = .Store,
+      clear_color = {0, 0, 0, 1},
+    }},
+    index_buf = &draw_st.sprite_index_buf,
+    viewport = user.viewport,
+    scissor = {0, 0, window_size.x, window_size.y},
+  })
+
+  draw_st.push_data.xform = vmath.IDENTITY_3X3F
+  draw_st.push_data.xform[1][1] *= -1
+  draw_st.push_data.xform *= vmath.orthographic(0, VIEWPORT_WIDTH, 0, VIEWPORT_HEIGHT)
+  draw_st.push_data.xform *= vmath.transform_3x3f(-gm.camera.pos, gm.camera.rot, gm.camera.scl)
+  draw_st.push_data.light_color = gm.light_color
+  draw_st.push_data.vertex_buf = draw_st.sprite_vertex_buf.addr
+  render.push_data(&draw_st.push_data, size_of(draw_st.push_data))
+
+  draw_ground({0, 0}, {MAP_SIZE, MAP_SIZE})
+
+  // - Draw region ---
+  // for tile_idx in 0..<len(gm.tiles)
+  // {
+  //   tile := &gm.tiles[tile_idx]
+  //   if tile.sprite != .Nil
+  //   {
+  //     pos := cast(v2f32) tile_coord_from_idx(tile_idx)
+  //     pos *= TILE_SIZE
+  //     // pos += ({REGION_SPAN, REGION_SPAN}) * v2f32(region_coord)
+  //     pos += {TILE_SIZE/2.0, TILE_SIZE/2.0}
+
+  //     draw_sprite(tile.sprite, pos, scl={1.01, 1.01}, rot=f32(tile.rot))
+  //   }
+  // }
+
+  // TODO(dg): Have one array of render objects so that entities,
+  //           particles, and other objects can be sorted together.
+
+  @(static)
+  en_targets: [MAX_ENTITIES]^Entity
+  en_targets_cnt: int
+  for i in 0..<MAX_ENTITIES do if gm.entities[i].flags.render
+  {
+    en_targets[en_targets_cnt] = &gm.entities[i]
+    en_targets_cnt += 1
+  }
+
+  slice.stable_sort_by(en_targets[:en_targets_cnt], proc(i, j: ^Entity) -> bool {
+    if i.z_layer == j.z_layer
+    {
+      return i.z_index < j.z_index
+    }
+    else
+    {
+      return i.z_layer < j.z_layer
+    }
+  })
+
+  // slice.sort_by(en_targets[:en_targets_cnt], proc(i, j: ^Entity) -> bool {
+  //   if i.z_layer == j.z_layer
+  //   {
+  //     return tt.global_pos(i).y < tt.global_pos(j).y
+  //   }
+  //   else
+  //   {
+  //     return i.z_layer < j.z_layer
+  //   }
+  // })
+
+  // - Draw entities ---
+  for en in en_targets[:en_targets_cnt]
+  {
+    flip: v2f32
+    flip.x = -1 if en.flip_h else 1
+    flip.y = -1 if en.flip_v else 1
+
+    en_pos := tt.global_pos(en)
+    en_scl := tt.global_scl(en)
+    en_rot := tt.global_rot(en)
+    draw_sprite(en.sprite, en_pos, en_scl * flip, en_rot, en.tint, en.color)
+  }
+
+  // - Draw particle ---
+  for &par in gm.particles do if .Render in par.props
+  {
+    draw_sprite(par.sprite, par.pos, par.scl, par.rot, par.tint, par.color)
+  }
+
+  // - Draw debug entities ---
+  if global.debug.enabled
+  {
+    for &den in gm.debug_entities do if den.flags.render
+    {
+      den_pos := tt.global_pos(den)
+      den_scl := tt.global_scl(den)
+      den_rot := tt.global_rot(den)
+      draw_sprite(den.sprite, den_pos, den_scl, den_rot, den.tint, den.color)
+    }
+  }
+
+  flush_sprite_vertices()
+  render.end_pass()
+
+  set_active_game(nil)
+}
+
+
 // UI ////////////////////////////////////////////////////////////////////////////////////
 
 
-draw_ui :: proc(tree: ^ui.Tree, ref_pos: v2f32 = {0, 0}, ref_size: v2f32 = {0, 0})
+ui_draw :: proc(tree: ^ui.Tree, ref_pos: v2f32 = {0, 0}, ref_size: v2f32 = {0, 0})
 {
   scratch := mem.temp_begin(mem.get_scratch())
   defer mem.temp_end(scratch)
@@ -397,28 +491,23 @@ draw_ui :: proc(tree: ^ui.Tree, ref_pos: v2f32 = {0, 0}, ref_size: v2f32 = {0, 0
   render.transition_image(render.get_color_target(), .Color_Attachment)
   
   render.begin_pass({
-    pipeline = res.pipelines[.GUI],
+    pipeline = draw_st.pipeline,
     color_attachments = {{
       image = render.get_color_target(),
       load_op = .None,
       store_op = .Store,
     }},
-    // texture = i32(Texture_Name.Sprite_Atlas),
-    // vertex_buf = d_st.vertex_buffer,
-    index_buf = &d_st.sprite_index_buf,
-    // camera = vmath.translation_3x3f({0, 0}),
-    // projection = vmath.orthographic(0, window_size.x, 0, window_size.y),
+    index_buf = &draw_st.sprite_index_buf,
     viewport = {0, 0, window_size.x, window_size.y},
     scissor = {0, 0, window_size.x, window_size.y},
-    clear_color = {0, 0, 0, 0},
   })
 
-  d_st.push_data.xform = vmath.IDENTITY_3X3F
-  d_st.push_data.xform[1][1] *= -1
-  d_st.push_data.xform *= vmath.orthographic(0, window_size.x, 0, window_size.y)
-  d_st.push_data.light_color = 1
-  d_st.push_data.vertex_buf = d_st.gui_vertex_buf.addr
-  render.push_data(&d_st.push_data, size_of(d_st.push_data))
+  draw_st.push_data.xform = vmath.IDENTITY_3X3F
+  draw_st.push_data.xform[1][1] *= -1
+  draw_st.push_data.xform *= vmath.orthographic(0, window_size.x, 0, window_size.y)
+  draw_st.push_data.light_color = 1
+  draw_st.push_data.vertex_buf = draw_st.gui_vertex_buf.addr
+  render.push_data(&draw_st.push_data, size_of(draw_st.push_data))
 
   iter := ui.make_iterator_preorder(tree.root, scratch)
   for box in ui.iterate_preorder(&iter)
@@ -452,7 +541,7 @@ draw_ui :: proc(tree: ^ui.Tree, ref_pos: v2f32 = {0, 0}, ref_size: v2f32 = {0, 0
     }
   }
 
-  d_flush_gui()
+  flush_gui_vertices()
   render.end_pass()
 }
 
@@ -488,83 +577,4 @@ rgba_from_hsva :: proc(hsva: v4f32) -> (rgba: v4f32)
   }
 
   return {r, g, b, a}
-}
-
-// Vulkan ////////////////////////////////////////////////////////////////////////////////
-
-VK_State :: struct
-{
-  vertices:   [4]D_Sprite_Vertex,
-  indices:    [6]u16,
-  vertex_buf: render.Buffer,
-  index_buf:  render.Buffer,
-  textures:   [2]render.Image,
-  pipeline:   render.Pipeline,
-  push_data:  struct
-  {
-    xform:       m3x3f32,
-    light_color: v4f32,
-    vertex_buf:  u64,
-  },
-}
-
-vk_init :: proc(st: ^VK_State)
-{
-  st.vertex_buf = render.create_buffer(.Storage, size_of(st.vertices))
-  st.index_buf = render.create_buffer(.Index, size_of(st.indices))
-
-  st.vertices = {
-    {{  5,   5}, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 0}, 0},
-    {{105,   5}, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 0}, 0},
-    {{105, 105}, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 1}, 0},
-    {{  5, 105}, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 1}, 0},
-  }
-  render.write_buffer(st.vertex_buf, &st.vertices[0], size_of(st.vertices), 0)
-
-  st.indices = {
-    0, 1, 3,
-    1, 2, 3,
-  }
-  render.write_buffer(st.index_buf, &st.indices[0], size_of(st.indices), 0)
-
-  st.pipeline = render.create_graphics_pipeline({
-    vert_shader_src = #load("shaders/out/shader.vert.spv"),
-    frag_shader_src = #load("shaders/out/shader.frag.spv"),
-    push_data_size = size_of(st.push_data),
-    color_attachment_fmt = render.get_color_target().format,
-    depth_test_en = false,
-    stencil_test_en = false,
-    blend_en = false,
-  })
-}
-
-vk_render :: proc(st: ^VK_State)
-{
-  window_size := platform.window_get_size(&user.window)
-
-  render.transition_image(render.get_color_target(), .Color_Attachment)
-
-  render.begin_pass({
-    pipeline = st.pipeline,
-    index_buf = &st.index_buf,
-    color_attachments = {{
-      image = render.get_color_target(),
-      load_op = .Clear,
-      store_op = .Store,
-    }},
-    clear_color = {0.0, 0.0, 0.0, 1.0},
-    viewport = user.viewport,
-    scissor = {0, 0, window_size.x, window_size.y},
-  })
-
-  st.push_data.xform = vmath.IDENTITY_3X3F
-  st.push_data.xform[1][1] *= -1
-  st.push_data.xform *= vmath.orthographic(0, VIEWPORT_WIDTH, 0, VIEWPORT_HEIGHT)
-  st.push_data.light_color = 1
-  st.push_data.vertex_buf = st.vertex_buf.addr
-  render.push_data(&st.push_data, size_of(st.push_data))
-
-  render.draw_indexed(len(st.indices), 1, 0, 0)
-
-  render.end_pass()
 }

@@ -16,8 +16,6 @@ import "ui"
 Resources :: struct
 {
   actions:     [Action_Name]platform.Input_Source,
-  pipelines:   [Shader_Name]render.Pipeline,
-  // shaders:     [Shader_Name]render.Shader,
   textures:    [Texture_Name]render.Image,
   sprites:     [Sprite_Name]Sprite,
   sounds:      [Sound_Name]Sound,
@@ -48,12 +46,6 @@ Texture_Name :: enum
   Ground,
   Sprite_Atlas,
   Glyph_Atlas,
-}
-
-Shader_Name :: enum
-{
-  Sprite,
-  GUI,
 }
 
 Sprite_Name :: enum int
