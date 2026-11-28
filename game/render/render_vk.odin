@@ -1218,8 +1218,6 @@ vk_image_format_from_base :: proc(format: Image_Format) -> vk.Format
     case .Undefined:          return .UNDEFINED
     case .A8_UNORM:           return .A8_UNORM
     case .B8G8R8A8_SRGB:      return .B8G8R8A8_SRGB
-    case .R8G8B8A8_USCALED:   return .R8G8B8A8_USCALED
-    case .R8G8B8A8_UINT:      return .R8G8B8A8_UINT
     case .R8G8B8A8_SRGB:      return .R8G8B8A8_SRGB
     case .R8G8B8A8_UNORM:     return .R8G8B8A8_UNORM
     case .D16_UNORM_S8_UINT:  return .D16_UNORM_S8_UINT
@@ -1237,8 +1235,6 @@ vk_image_format_to_base :: proc(format: vk.Format) -> Image_Format
     case .UNDEFINED:          return .Undefined
     case .R8_SRGB:            return .A8_UNORM
     case .B8G8R8A8_SRGB:      return .B8G8R8A8_SRGB
-    case .R8G8B8A8_USCALED:   return .R8G8B8A8_USCALED
-    case .R8G8B8A8_UINT:      return .R8G8B8A8_UINT
     case .R8G8B8A8_SRGB:      return .R8G8B8A8_SRGB
     case .R8G8B8A8_UNORM:     return .R8G8B8A8_UNORM
     case .D16_UNORM_S8_UINT:  return .D16_UNORM_S8_UINT

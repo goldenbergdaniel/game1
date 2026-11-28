@@ -3,12 +3,10 @@ package game
 import "core:math"
 import "core:log"
 import "core:os"
-import "core:slice"
 import "core:strings"
 import "core:time"
 import "core:reflect"
 import imgui "ext:dear_imgui"
-import "basic/bytes"
 import "basic/mem"
 import "basic/rand"
 import "basic/vmath"
@@ -192,7 +190,7 @@ game_start :: proc(gm: ^Game)
   spawn_creature(.Deer, {170, 180})
   // spawn_creature(.Zombie, {100, 100})
 
-  npc := spawn_npc(.NPC_Generic, {300, 100})
+  npc := spawn_npc(.NPC_Generic, {300, 100} * 0.5)
   npc.target_en = player.ref
   gm.special_entities[.Debug] = npc
 
@@ -326,7 +324,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
     }
   }
 
-  // - Harvest decoration ---
+  // - Entity selection ---
   {
     RANGE :: 30.0
 
@@ -2140,19 +2138,28 @@ entity_collider_update :: proc(en: ^Entity, dt: f32)
   {
   case Circle:
     collider.origin = tt.global_pos(en) + res.entities[en.name].collider.(Circle).origin
-    debug_circle(collider.origin, collider.radius, alpha=0.25)
+    debug_circle(collider.origin, collider.radius)
 
   case Polygon:
-    col_desc := res.entities[en.name].collider.(Polygon)
     for i in 0..<len(collider.vertices)
     {
+      col_desc := res.entities[en.name].collider.(Polygon)
       v := entity_xform(en) * vmath.concat(col_desc.vertices[i], 1)
       collider.vertices[i] = v.xy
     }
 
-    for vert in collider.vertices[:len(collider.vertices)]
+    if len(collider.vertices) == 4
     {
-      debug_circle(vert, 1, color={0, 1, 0, 0}, alpha=0.75)
+      va := collider.vertices[0]
+      vc := collider.vertices[2]
+      debug_rect(va, v2f32{abs(va.x - vc.x), abs(va.y - vc.y)} / 16)
+    }
+    else
+    {
+      for vert in collider.vertices[:]
+      {
+        debug_circle(vert, 1)
+      }
     }
   }
 }
@@ -2788,20 +2795,18 @@ pop_debug_entity :: proc(den: ^Debug_Entity)
 }
 
 debug_rect :: proc(
-  pos:     v2f32,
-  scale:   v2f32,
-  color:   v4f32 = {1, 1, 1, 0},
-  opacity: f32 = 0.5,
-  sprite:  Sprite_Name = .Rect,
+  pos:    v2f32,
+  scale:  v2f32,
+  color:  v4f32 = {0, 1, 0, 0.25},
 ) -> (
   ^Debug_Entity,
 ){
   result := push_debug_entity()
   tt.local(result).pos = pos
   tt.local(result).scale = scale
-  result.color = color
-  result.tint = {1, 1, 1, opacity}
-  result.sprite = sprite
+  result.color.rgb = color.rgb
+  result.tint = {1, 1, 1, color.a}
+  result.sprite = .UI_Rect
 
   return result
 }
@@ -2809,16 +2814,15 @@ debug_rect :: proc(
 debug_circle :: proc(
   pos:    v2f32,
   radius: f32,
-  color:  v4f32 = {0, 1, 0, 0},
-  alpha:  f32 = 0.5,
+  color:  v4f32 = {0, 1, 0, 0.25},
 ) -> (
   ^Debug_Entity,
 ){
   result := push_debug_entity()
   tt.local(result).pos = pos
   tt.local(result).scl = {radius/8, radius/8}
-  result.color = color
-  result.tint = {1, 1, 1, alpha}
+  result.color.rgb = color.rgb
+  result.tint = {1, 1, 1, color.a}
   result.sprite = .Circle
 
   return result

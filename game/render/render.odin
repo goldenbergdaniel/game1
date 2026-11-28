@@ -97,8 +97,6 @@ Image_Format :: enum
   Undefined,
   A8_UNORM,
   B8G8R8A8_SRGB,
-  R8G8B8A8_USCALED,
-  R8G8B8A8_UINT,
   R8G8B8A8_SRGB,
   R8G8B8A8_UNORM,
   D16_UNORM_S8_UINT,
@@ -304,14 +302,6 @@ end_pass :: proc()
   {
     vk_end_pass()
   }
-}
-
-get_pass :: proc() -> ^Pass
-{
-  if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
-  if !renderer.pass_open do log.panic("[render]: No active render pass!\n")
-
-  return &renderer.pass
 }
 
 get_color_target :: proc() -> ^Image

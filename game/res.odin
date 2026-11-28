@@ -984,8 +984,12 @@ init_resources :: proc(arena: ^mem.Arena)
         animations = #partial {
           .Idle = .NPC_Generic_Idle,
         },
-        collider = Circle{
-          radius = 4,
+        // collider = Circle{
+        //   origin = {0, -6},
+        //   radius = 6,
+        // },
+        collider = Polygon{
+          vertices = {{4, 2}, {12, 2}, {12, 16}, {4, 16}}, 
         },
       },
 
