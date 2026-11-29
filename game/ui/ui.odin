@@ -151,6 +151,16 @@ tree_resolve_layout :: proc(tree: ^Tree)
     }
   }
 
+  // - Update sizes ---
+  {
+    iter := make_iterator_flat(tree)
+    for box in iterate_flat(&iter)
+    {
+      box.rect_dim = box.computed_abs_dim
+      box.rect_pos = box.computed_rel_pos
+    }
+  }
+
   // - Relative positions ---
   {
     iter := make_iterator_preorder(tree.root, scratch)
@@ -160,7 +170,8 @@ tree_resolve_layout :: proc(tree: ^Tree)
 
       if .Floating in box.props
       {
-        box.computed_rel_pos = (box.offset - tree.ref_pos) * tree.ref_size
+        // box.computed_rel_pos = (box.offset - tree.ref_pos) * tree.ref_size
+        box.computed_rel_pos = box.offset
       }
 
       for child := box.first; child != nil; child = child.next
@@ -209,8 +220,20 @@ tree_resolve_layout :: proc(tree: ^Tree)
       }
 
       box.color.rgb *= box.shade
+    }
+  }
 
-      // fmt.println(node.name, node.rect_pos, node.rect_dim)
+  // - Final final pass ---
+  {
+    iter := make_iterator_flat(tree)
+    for box in iterate_flat(&iter)
+    {
+      // fmt.println(node.name, box.rect_pos, box.rect_dim)
+
+      // box.rect_pos = (box.rect_pos - tree.ref_pos) + tree.ref_size * 0.5
+      // box.rect_dim = (box.rect_pos - tree.ref_pos) + tree.ref_size * 0.5
+
+      // fmt.println(node.name, box.rect_pos, box.rect_dim)
     }
   }
 }

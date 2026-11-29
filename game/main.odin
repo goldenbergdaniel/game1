@@ -12,8 +12,9 @@ import "platform"
 import "render"
 import "ui"
 
-VIEWPORT_WIDTH  :: 192.0 // 192.0 or 240.0
-VIEWPORT_HEIGHT :: 108.0 // 108.0 or 135.0
+VIEWPORT_WIDTH  :: 240.0 // 192.0 or 240.0
+VIEWPORT_HEIGHT :: 135.0 // 108.0 or 135.0
+VIEWPORT_SIZE   :: v2f32{VIEWPORT_WIDTH, VIEWPORT_HEIGHT}
 TIME_STEP       :: 1.0 / 60
 
 User :: struct
@@ -164,7 +165,7 @@ main :: proc()
     switch user.screen
     {
     case .Main_Menu:
-      ui_draw(&user.gui_tree)
+      ui_draw(&user.gui_tree, .Screen)
 
     case .Game:
       alpha := accumulator / TIME_STEP
@@ -172,10 +173,11 @@ main :: proc()
       if res_game.started
       {
         game_draw(&res_game)
-        ui_draw(&global.wui_tree, res_game.camera.pos, window_size / {VIEWPORT_WIDTH, VIEWPORT_HEIGHT})
+        ui_draw(&global.wui_tree, .World, res_game.camera)
+        // println(user.viewport.zw / {VIEWPORT_WIDTH, VIEWPORT_HEIGHT})
       }
 
-      ui_draw(&user.gui_tree)
+      ui_draw(&user.gui_tree, .Screen)
     }
 
     render.end_frame()

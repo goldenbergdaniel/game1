@@ -20,6 +20,8 @@ import "ui"
 
 MAP_SIZE :: 768
 
+SELECTION_DIST :: 300.0 // 30.0
+
 global: struct
 {
   frame_arena:     mem.Arena,
@@ -54,7 +56,7 @@ init_global :: proc()
   ui.tree_init(&global.wui_tree, 1024, &user.perm_arena, &global.wui_temp_arena)
 
   global.temp.noise_sources.allocator = mem.allocator(&global.frame_arena)
-  global.audio.music_volume = 0.0
+  global.audio.music_volume = 1.0
 }
 
 
@@ -69,12 +71,7 @@ Game :: struct
   t_mult:             f32,
   prev_keys:          [platform.Key_Kind]bool,
   prev_mouse_btns:    [platform.Mouse_Btn_Kind]bool,
-  camera:             struct
-  {
-    pos:              v2f32,
-    scl:              v2f32,
-    rot:              f32,
-  },
+  camera:             Camera,
   transform_tree:     tt.Transform_Tree,
   entities:           [MAX_ENTITIES]Entity,
   entities_cnt:       int,
@@ -211,7 +208,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
   gm.started = true
 
   player := gm.special_entities[.Player]
-  cursor_pos := screen_to_world_space(platform.get_cursor_position())
+  cursor_pos := screen_to_world(platform.get_cursor_position(), gm.camera)
 
   gm.interpolate = true
 
@@ -324,18 +321,18 @@ game_tick :: proc(gm: ^Game, dt: f32)
     }
   }
 
-  // - Entity selection ---
+  // - Select entity ---
   {
-    RANGE :: 30.0
-
     closest_dist := max(f32)
 
     for &en in gm.entities do if .Selectable in en.props
     {
       en_pos := tt.global_pos(en)
 
+      prev_selected_entity := gm.selected_entity
+
       dist := vmath.distance_2f32(tt.global_pos(player), en_pos)
-      if dist < RANGE && shape_overlap(cursor_pos, en.collider)
+      if dist < SELECTION_DIST && shape_overlap(cursor_pos, en.collider)
       {
         if dist < closest_dist
         {
@@ -347,6 +344,11 @@ game_tick :: proc(gm: ^Game, dt: f32)
       {
         en.props -= {.Highlighted}
       }
+
+      if prev_selected_entity.id != gm.selected_entity.id
+      {
+        en.props -= {.Highlighted}
+      }
       
       if dist > closest_dist
       {
@@ -354,7 +356,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
       }
     }
 
-    if closest_dist >= RANGE
+    if closest_dist >= SELECTION_DIST
     {
       gm.selected_entity = {}
     }
@@ -1027,44 +1029,30 @@ game_tick :: proc(gm: ^Game, dt: f32)
   //   ui.layout_props({.Floating})
   //   ui.layout_offset(tt.global_pos(gm.special_entities[.Player]) - {2, 17})
   //   ui.layout_text_color({0.5, 0.5, 1.0})
-  //   ui.layout_text_size(2)
+  //   ui.layout_text_size(0.25)
   // }
 
   if ui.P(ui.text("Scientist"))
   {
     ui.layout_props({.Floating})
-    ui.layout_offset(tt.global_pos(gm.special_entities[.Debug]) - {6, 16})
-    ui.layout_text_color({1, 1, 0})
-    ui.layout_text_size(2)
+    ui.layout_offset(tt.global_pos(gm.special_entities[.Debug]) - {7, 16.5})
+    ui.layout_text_color({0.5, 0.5, 0.5})
+    ui.layout_text_size(0.25)
   }
-
-  // for &en in gm.entities do if en.flags.update
-  // {
-  //   if en.name == .Zombie
-  //   {
-  //     if ui.P(ui.text("Zombie"))
-  //     {
-  //       ui.layout_props({.Floating})
-  //       ui.layout_offset(tt.global_pos(en) - {6, 16})
-  //       ui.layout_text_color({0.7, 0.1, 0.1})
-  //       ui.layout_text_size(2)
-  //     }
-  //   }
-  // }
 
   // if ui.P(ui.box("Banner"))
   // {
   //   ui.layout_props({.Floating})
   //   ui.layout_offset({50, 50})
   //   // ui.layout_width(ui.fit_children())
-  //   ui.layout_width(ui.px(200))
-  //   ui.layout_height(ui.px(40))
+  //   ui.layout_width(ui.px(40))
+  //   ui.layout_height(ui.px(8))
   //   ui.layout_color({0.4, 0.4, 0.4, 0.9})
   //   ui.layout_child_justify({nil, .Center})
 
   //   if ui.P(ui.text("Text"))
   //   {
-  //     ui.layout_text_size(2)
+  //     ui.layout_text_size(0.5)
   //   }
   // }
 
@@ -1172,7 +1160,7 @@ update_debug_gui :: proc(gm: ^Game, dt: f32)
 
     imgui.Spacing()
 
-    world_pos := screen_to_world_space(cursor_pos)
+    world_pos := screen_to_world(cursor_pos, gm.camera)
     imgui.Text("Cursor (Screen): (%.f, %.f)", cursor_pos.x, cursor_pos.y)
     imgui.Text("Cursor (World): (%.f, %.f)", world_pos.x, world_pos.y)
     imgui.Text("Zone: %s", res.zones[gm.active_zone].name)
@@ -1264,7 +1252,7 @@ camera_follow_point :: proc(point: v2f32, bounds: [2]Range(f32))
   gm := get_active_game()
 
   point := point
-  point -= v2f32{VIEWPORT_WIDTH, VIEWPORT_HEIGHT}/2
+  point -= VIEWPORT_SIZE/2
 
   bounds := bounds
   bounds.x.max -= VIEWPORT_WIDTH
@@ -1273,16 +1261,29 @@ camera_follow_point :: proc(point: v2f32, bounds: [2]Range(f32))
   gm.camera.pos = range_clamp(point, bounds)
 }
 
-screen_to_world_space :: proc(pos: v2f32) -> (result: v2f32)
+Camera :: struct
 {
-  gm := get_active_game()
+  pos: v2f32,
+  scl: v2f32,
+  rot: f32,
+}
 
-  result = {
-    (pos.x - user.viewport.x) * (VIEWPORT_WIDTH / user.viewport.z),
-    (pos.y - user.viewport.y) * (VIEWPORT_HEIGHT / user.viewport.w),
-  }
+@(require_results)
+screen_to_world :: proc(pos: v2f32, cam: Camera) -> (result: v2f32)
+{
+  scale := VIEWPORT_SIZE / user.viewport.zw
+  result = (pos - user.viewport.xy) * scale + cam.pos
 
-  return result + gm.camera.pos
+  return
+}
+
+@(require_results)
+world_to_screan :: proc(pos: v2f32, cam: Camera) -> (result: v2f32)
+{
+  scale := user.viewport.zw / VIEWPORT_SIZE
+  result = (pos - cam.pos) * scale + user.viewport.xy
+
+  return
 }
 
 Noise_Source :: struct
