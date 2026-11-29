@@ -24,8 +24,8 @@ Resources :: struct
   zones:       [Zone_Name]Zone_Desc,
   particles:   [Particle_Name]Particle_Desc,
   creatures:   [Entity_Name]Creature_Desc,
-  weapons:     [Weapon_Kind]Weapon_Desc,
-  items:       [Item_Kind]Item_Desc,
+  weapons:     [Weapon_Name]Weapon_Desc,
+  items:       [Item_Name]Item_Desc,
   loot_tables: [Loot_Table_Name][dynamic]Loot_Table_Entry,
 }
 
@@ -309,7 +309,7 @@ Sound_Group :: enum
   Effect,
 }
 
-Entity_Name :: enum u64
+Entity_Name :: enum
 {
   Nil,
 
@@ -335,6 +335,26 @@ Entity_Name :: enum u64
   Brown_Mushroom,
   Red_Mushroom,
   Stump,
+}
+
+Item_Name :: enum
+{
+  Nil,
+  Venison,
+  Rabbit_Foot,
+  Squirrel_Tail,
+  Chamomile,
+  Sunflower,
+  Lavender,
+  Brown_Mushroom,
+  Red_Mushroom,
+}
+
+Weapon_Name :: enum
+{
+  Nil,
+  Revolver,
+  Rifle,
 }
 
 Loot_Table_Name :: enum
@@ -427,6 +447,7 @@ Weapon_Desc :: struct #all_or_none
   speed:       f32,
   capacity:    u16,
   handedness:  enum{One_Handed, Two_Handed},
+  z_layer:     Entity_Layer,
 }
 
 Item_Desc :: struct #all_or_none
@@ -438,7 +459,7 @@ Item_Desc :: struct #all_or_none
 
 Loot_Table_Entry :: struct #all_or_none
 {
-  item: Item_Kind,
+  item: Item_Name,
   rate: f32,
 }
 
@@ -1169,7 +1190,7 @@ init_resources :: proc(arena: ^mem.Arena)
       .Nil = {},
       .Revolver = {
         sprite = .Revolver,
-        hold_off = {3.0, -6},
+        hold_off = {3.5, -6},
         holster_off = {-2.5, -6},
         holster_rot = rad_from_deg(f32(90.0)),
         shot_pos = {6.0, -1.5},
@@ -1179,6 +1200,7 @@ init_resources :: proc(arena: ^mem.Arena)
         speed = 512.0,
         capacity = 6,
         handedness = .One_Handed,
+        z_layer = .Weapon_Back,
       },
       .Rifle = {
         sprite = .Rifle,
@@ -1192,6 +1214,7 @@ init_resources :: proc(arena: ^mem.Arena)
         speed = 512.0,
         capacity = 5,
         handedness = .Two_Handed,
+        z_layer = .Weapon_Front,
       },
     }
   }
@@ -1315,7 +1338,7 @@ init_resources :: proc(arena: ^mem.Arena)
         count = 4,
         lifetime = 3.0,
         scl = {0.7, 0.7},
-        scl_dt = {-0.7, -0.7},
+        scl_dt = {-0.5, -0.5},
         vel = {48.0, 48.0},
         vel_dt = {0, -120},
       },
@@ -1323,7 +1346,7 @@ init_resources :: proc(arena: ^mem.Arena)
         sprite = .Blood_Particle,
         emmision_kind = .Burst,
         props = {.Persist},
-        colors = {{0.5, 0, 0, 0}, {0.4, 0, 0, 0}, {0.3, 0, 0, 0}},
+        colors = {{0.3, 0, 0, 0}, {0.2, 0, 0, 0}, {0.1, 0, 0, 0}},
         count = 4,
         lifetime = 0.1,
         lifetime_var = 0.05,

@@ -53,7 +53,7 @@ point_polygon_overlap :: proc(point: v2f32, polygon: Polygon) -> bool
   return inside
 }
 
-point_on_bounds :: proc(point: v2f32, bounds: [2]Range(f32)) -> bool
+point_in_bounds :: proc(point: v2f32, bounds: [2]Range(f32)) -> bool
 {
   return (point.x > bounds.x.min && point.x < bounds.x.max) && 
          (point.y > bounds.y.min && point.y < bounds.y.max)

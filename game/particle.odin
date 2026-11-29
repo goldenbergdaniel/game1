@@ -7,21 +7,17 @@ MAX_PARTICLES :: 4 << 10
 
 Particle :: struct
 {
-  gen:           u16,
-  props:         bit_set[Particle_Prop],
-  kind:          Particle_Name,
-  sprite:        Sprite_Name,
-  emmision_kind: Particle_Emmision_Kind,
-  kill_timer:    Timer,
-  tint:          v4f32,
-  color:         v4f32,
-  pos:           v2f32,
-  scl:           v2f32,
-  vel:           v2f32,
-  acc:           v2f32,
-  dir:           f32,
-  rot:           f32,
-  rot_dt:        f32,
+  gen:        u16,
+  props:      bit_set[Particle_Prop],
+  name:       Particle_Name,
+  kill_timer: Timer,
+  tint:       v4f32,
+  color:      v4f32,
+  pos:        v2f32,
+  scl:        v2f32,
+  vel:        v2f32,
+  dir:        f32,
+  rot:        f32,
 }
 
 Particle_Prop :: enum
@@ -29,8 +25,6 @@ Particle_Prop :: enum
   Active,
   Render,
   Interpolate,
-  Rotate_Over_Time,
-  Scale_Over_Time,
   Persist,
 }
 
@@ -64,15 +58,12 @@ spawn_particles :: proc(kind: Particle_Name, pos: v2f32)
   for i in 0..<desc.count
   {
     par := push_particle(gm)
-    par.kind = kind
+    par.name = kind
     par.props += desc.props
-    par.sprite = desc.sprite
     par.pos = pos
     par.scl = desc.scl + rand.range_f32({-desc.scl_var, desc.scl_var})
     par.rot = desc.rot
-    par.rot_dt = desc.rot_dt
     par.vel = desc.vel
-    par.acc = desc.vel_dt
     par.color = rand.choice_slice(desc.colors[:])
 
     lifetime := desc.lifetime + rand.range_f32({-desc.lifetime_var, desc.lifetime_var})
@@ -92,20 +83,16 @@ spawn_particles :: proc(kind: Particle_Name, pos: v2f32)
 
 particle_update :: proc(par: ^Particle, dt: f32)
 {
-  par.vel += par.acc * dt
+  desc := &res.particles[par.name]
+
+  par.vel += desc.vel_dt * dt
   par.pos += par.vel * dt
 
-  if .Rotate_Over_Time in par.props
-  {
-    par.rot += dt * 2
-  }
+  par.rot += desc.rot_dt * dt
 
-  if .Scale_Over_Time in par.props
-  {
-    par.scl += res.particles[par.kind].scl_dt * dt
-    par.scl.x = max(par.scl.x, 0)
-    par.scl.y = max(par.scl.y, 0)
-  }
+  par.scl += desc.scl_dt * dt
+  par.scl.x = max(par.scl.x, 0)
+  par.scl.y = max(par.scl.y, 0)
 
   if timer_timeout(&par.kill_timer)
   {

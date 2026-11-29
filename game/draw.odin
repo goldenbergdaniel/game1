@@ -169,7 +169,7 @@ Sprite :: struct
   pivot: v3f32,
 }
 
-draw_ground :: proc(pos, dim: v2f32)
+draw_texture :: proc(texture: Texture_Name, pos, dim: v2f32)
 {
   xform := vmath.translation_3x3f(pos)
   xform *= vmath.scale_3x3f(dim)
@@ -179,10 +179,10 @@ draw_ground :: proc(pos, dim: v2f32)
   p3 := xform * v3f32{1, 1, 1}
   p4 := xform * v3f32{0, 1, 1}
 
-  push_vertex(Sprite_Vertex{p1.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 0}, u32(Texture_Name.Ground)})
-  push_vertex(Sprite_Vertex{p2.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 0}, u32(Texture_Name.Ground)})
-  push_vertex(Sprite_Vertex{p3.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 1}, u32(Texture_Name.Ground)})
-  push_vertex(Sprite_Vertex{p4.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 1}, u32(Texture_Name.Ground)})
+  push_vertex(Sprite_Vertex{p1.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 0}, u32(texture)})
+  push_vertex(Sprite_Vertex{p2.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 0}, u32(texture)})
+  push_vertex(Sprite_Vertex{p3.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 1}, u32(texture)})
+  push_vertex(Sprite_Vertex{p4.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 1}, u32(texture)})
   push_sprite_indices()
 }
 
@@ -534,7 +534,7 @@ game_draw :: proc(gm: ^Game)
   draw_st.push_data.vertex_buf = draw_st.sprite_vertex_buf.addr
   render.push_data(&draw_st.push_data, size_of(draw_st.push_data))
 
-  draw_ground({0, 0}, {MAP_SIZE, MAP_SIZE})
+  draw_texture(.Ground, {0, 0}, {MAP_SIZE, MAP_SIZE})
 
   // - Draw region ---
   // for tile_idx in 0..<len(gm.tiles)
@@ -557,33 +557,25 @@ game_draw :: proc(gm: ^Game)
   @(static)
   en_targets: [MAX_ENTITIES]^Entity
   en_targets_cnt: int
-  for i in 0..<MAX_ENTITIES do if gm.entities[i].flags.render
+  for &en in gm.entities do if en.flags.render
   {
-    en_targets[en_targets_cnt] = &gm.entities[i]
-    en_targets_cnt += 1
-  }
-
-  slice.stable_sort_by(en_targets[:en_targets_cnt], proc(i, j: ^Entity) -> bool {
-    if i.z_layer == j.z_layer
+    if point_in_bounds(tt.global_pos(en), camera_bounds(10))
     {
-      return i.z_index < j.z_index
+      en_targets[en_targets_cnt] = &en
+      en_targets_cnt += 1
+    }
+  }
+  
+  slice.stable_sort_by(en_targets[:en_targets_cnt], proc(i, j: ^Entity) -> bool {
+    if i.layer == j.layer
+    {
+      return tt.global_pos(i).y < tt.global_pos(j).y
     }
     else
     {
-      return i.z_layer < j.z_layer
+      return i.layer < j.layer
     }
   })
-
-  // slice.sort_by(en_targets[:en_targets_cnt], proc(i, j: ^Entity) -> bool {
-  //   if i.z_layer == j.z_layer
-  //   {
-  //     return tt.global_pos(i).y < tt.global_pos(j).y
-  //   }
-  //   else
-  //   {
-  //     return i.z_layer < j.z_layer
-  //   }
-  // })
 
   // - Draw entities ---
   for en in en_targets[:en_targets_cnt]
@@ -601,7 +593,8 @@ game_draw :: proc(gm: ^Game)
   // - Draw particle ---
   for &par in gm.particles do if .Render in par.props
   {
-    draw_sprite(par.sprite, par.pos, par.scl, par.rot, par.tint, par.color)
+    desc := &res.particles[par.name]
+    draw_sprite(desc.sprite, par.pos, par.scl, par.rot, par.tint, par.color)
   }
 
   // - Draw debug entities ---
@@ -617,6 +610,7 @@ game_draw :: proc(gm: ^Game)
   }
 
   flush_sprite_vertices()
+
   render.end_pass()
 
   set_active_game(nil)

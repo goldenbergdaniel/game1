@@ -1,14 +1,13 @@
 package transform_tree
 
-import "core:math"
-// import "core:fmt"
+import "../basic/vmath"
+import "../basic/mem"
 
-// The float type to use. Default is `f32`
 float :: f32
 
 Transform :: struct
 {
-  id: u32,
+  id: u64,
 }
 
 Transform_Data :: struct
@@ -43,10 +42,10 @@ Transform_Tree :: struct
 global_tree: ^Transform_Tree
 
 @(require_results)
-create_tree :: proc(n: int, allocator := context.allocator) -> Transform_Tree 
+create_tree :: proc(count: int, allocator: mem.Allocator) -> Transform_Tree 
 {
   result: Transform_Tree
-  result.data = make([dynamic]Transform_Data, 1, n+1, allocator)
+  result.data = make([dynamic]Transform_Data, 1, count+1, allocator)
   return result
 }
 
@@ -55,6 +54,7 @@ copy_tree :: proc(dst, src: ^Transform_Tree)
   temp := dst.data
   dst^ = src^
   dst.data = temp
+
   resize(&dst.data, len(src.data))
   copy(dst.data[:], src.data[:])
   shrink(&dst.data)
@@ -66,8 +66,6 @@ copy_tree :: proc(dst, src: ^Transform_Tree)
     curr^ = &dst.data[(curr^)._ref.id]
     curr = prev
   }
-
-  // fmt.println(len(src.data), len(dst.data))
 }
 
 clear_tree :: proc(tree: ^Transform_Tree)
@@ -112,7 +110,7 @@ alloc_transform_parent :: proc(tree: ^Transform_Tree, parent: Transform) -> Tran
   {
     append(&tree.data, Transform_Data{})
     idx := len(tree.data) - 1
-    result.id = u32(idx)
+    result.id = u64(idx)
     tree.data[idx]._ref = result
     tree.data[idx]._parent_ref = parent
     tree.data[idx].scale = {1, 1}
@@ -192,19 +190,19 @@ set_local_pos :: set_local_position
 set_local_scl :: set_local_scale
 set_local_rot :: set_local_rotation
 
-set_local_position :: proc(xform: Transform, pos: [2]f32, tree := global_tree)
+set_local_position :: proc(xform: Transform, pos: [2]float, tree := global_tree)
 {
   if tree == nil do return
   tree.data[xform.id].pos = pos
 }
 
-set_local_scale :: proc(xform: Transform, scl: [2]f32, tree := global_tree)
+set_local_scale :: proc(xform: Transform, scl: [2]float, tree := global_tree)
 {
   if tree == nil do return
   tree.data[xform.id].scl = scl
 }
 
-set_local_rotation :: proc(xform: Transform, rot: f32, tree := global_tree)
+set_local_rotation :: proc(xform: Transform, rot: float, tree := global_tree)
 {
   if tree == nil do return
   tree.data[xform.id].rot = rot
@@ -219,10 +217,10 @@ global_position :: proc(xform: Transform, tree := global_tree) -> [2]float
 {
   if tree == nil do return {0, 0}
 
-  result: matrix[3,3]float = ident_3x3f(float(1))
+  result: matrix[3,3]float = vmath.IDENTITY_3X3F
 
   curr_xform := local(xform, tree)
-  for curr_xform._ref != {}
+  for curr_xform._ref.id != 0
   {
     result = model_matrix(curr_xform._ref, tree) * result
     curr_xform = local(curr_xform._parent_ref, tree)
@@ -239,7 +237,7 @@ global_scale :: proc(xform: Transform, tree := global_tree) -> [2]float
   result: [2]float = {1, 1}
   
   curr_xform := local(xform, tree)
-  for curr_xform._ref != {}
+  for curr_xform._ref.id != 0
   {
     result *= curr_xform.scl
     curr_xform = local(curr_xform._parent_ref, tree)
@@ -256,7 +254,7 @@ global_rotation :: proc(xform: Transform, tree := global_tree) -> float
   result: float
   
   curr_xform := local(xform, tree)
-  for curr_xform._ref != {}
+  for curr_xform._ref.id != 0
   {
     result += curr_xform.rot
     curr_xform = local(curr_xform._parent_ref, tree)
@@ -326,59 +324,9 @@ model_matrix :: proc(xform: Transform, tree := global_tree) -> matrix[3,3]float
   if tree == nil do return {}
 
   xform := tree.data[xform.id]
-  result := ident_3x3f(1)
-  result = scale_3x3f(xform.scl) * result
-  result = rotation_3x3f(xform.rot) * result
-  result = translation_3x3f(xform.pos) * result
-  return result
-}
-
-// 2D Matrix ///////////////////////////////////////////////////////////////////////////
-
-@(require_results, private)
-ident_3x3f :: #force_inline proc(val: float) -> matrix[3,3]float
-{
-  return {
-    val, 0, 0,
-    0, val, 0,
-    0, 0, val,
-  }
-}
-
-@(require_results, private)
-translation_3x3f :: proc(v: [2]float) -> matrix[3,3]float
-{
-  result: matrix[3,3]float = ident_3x3f(float(1))
-  result[0,2] = v.x
-  result[1,2] = v.y
-  return result
-}
-
-@(require_results, private)
-scale_3x3f :: proc(v: [2]$float) -> matrix[3,3]float
-{
-  result: matrix[3,3]float = ident_3x3f(float(1))
-  result[0,0] = v.x
-  result[1,1] = v.y
-  return result
-}
-
-@(require_results, private)
-shear_3x3f :: proc(v: [2]float) -> matrix[3,3]float
-{
-  result: matrix[3,3]float = ident_3x3f(float(1))
-  result[0,1] = v.x
-  result[1,0] = v.y
-  return result
-}
-
-@(require_results, private)
-rotation_3x3f :: proc(rads: float) -> matrix[3,3]float
-{
-  result: matrix[3,3]float = ident_3x3f(float(1))
-  result[0,0] = math.cos(rads)
-  result[0,1] = -math.sin(rads)
-  result[1,0] = math.sin(rads)
-  result[1,1] = math.cos(rads)
+  result := vmath.IDENTITY_3X3F
+  result = vmath.scale_3x3f(xform.scl) * result
+  result = vmath.rotation_3x3f(xform.rot) * result
+  result = vmath.translation_3x3f(xform.pos) * result
   return result
 }

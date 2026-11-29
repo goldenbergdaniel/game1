@@ -84,13 +84,13 @@ Game :: struct
   active_zone:        Zone_Name,
   weapon:             struct
   {
-    kind:             Weapon_Kind,
+    kind:             Weapon_Name,
     holstered:        bool,
     just_flipped:     bool,
   },
   player_inventory:   struct
   {
-    items:            [Item_Kind]int,
+    items:            [Item_Name]int,
     blood:            int,
   },
   light_color:        v4f32,
@@ -1269,6 +1269,17 @@ Camera :: struct
 }
 
 @(require_results)
+camera_bounds :: proc(margin: f32) -> [2]Range(f32)
+{
+  gm := get_active_game()
+
+  return {
+    {gm.camera.pos.x - margin, gm.camera.pos.x + user.viewport.z + margin},
+    {gm.camera.pos.y - margin, gm.camera.pos.y + user.viewport.w + margin},
+  }
+}
+
+@(require_results)
 screen_to_world :: proc(pos: v2f32, cam: Camera) -> (result: v2f32)
 {
   scale := VIEWPORT_SIZE / user.viewport.zw
@@ -1397,7 +1408,7 @@ Entity :: struct
   name:              Entity_Name,
   name_str:          string,
   kind:              Entity_Kind,
-  item_kind:         Item_Kind,
+  item_kind:         Item_Name,
   #subtype xform:    tt.Transform,
   vel:               v2f32,
   input_dir:         v2f32,
@@ -1413,8 +1424,7 @@ Entity :: struct
   collider:          Shape,
   collision_layer:   Collision_Layer,
   resolve_collision: proc(this, other: ^Entity, action: enum{Enter, Stay, Exit}),
-  z_index:           i16,
-  z_layer:           enum{Base, Enemy, Player, Projectile},
+  layer:             Entity_Layer,
   attack_timer:      Timer,
   death_timer:       Timer,
   hurt_grace_timer:  Timer,
@@ -1452,7 +1462,7 @@ Entity :: struct
   },
   equipped:          struct
   {
-    weapon_kind:     Weapon_Kind,
+    weapon_kind:     Weapon_Name,
     muzzle_timer:    Timer,
   },
   shot_point:        tt.Transform,
@@ -1527,6 +1537,19 @@ Entity_State_Context :: struct
   dt: f32,
 }
 
+Entity_Layer :: enum
+{
+  Blood_Pool,
+  Corpse,
+  Base, 
+  Enemy, 
+  Weapon_Back,
+  Player, 
+  Weapon_Front, 
+  Item,
+  Projectile,
+}
+
 Collision_Layer :: enum
 {
   Nil,
@@ -1541,26 +1564,6 @@ Entity_Kind :: enum
   Other,
   Creature,
   Projectile,
-}
-
-Weapon_Kind :: enum
-{
-  Nil,
-  Revolver,
-  Rifle,
-}
-
-Item_Kind :: enum
-{
-  Nil,
-  Venison,
-  Rabbit_Foot,
-  Squirrel_Tail,
-  Chamomile,
-  Sunflower,
-  Lavender,
-  Brown_Mushroom,
-  Red_Mushroom,
 }
 
 @(rodata)
@@ -1693,6 +1696,7 @@ kill_entity :: proc(en: ^Entity, kill_children := true)
 setup_entity :: proc(en: ^Entity, deferred: bool)
 {
   en.tint = {1, 1, 1, 1}
+  en.layer = .Base
 
   if deferred
   {
@@ -1715,7 +1719,7 @@ spawn_player :: proc() -> ^Entity
   desc := &res.entities[.Player]
 
   player.name = .Player
-  player.z_layer = .Player
+  player.layer = .Player
   player.props += desc.props + {.Interpolate}
   player.movement_speed = res.creatures[.Player].speed
   player.animation.data = desc.animations
@@ -1733,8 +1737,6 @@ spawn_player :: proc() -> ^Entity
     setup_entity(weapon, false)
 
     weapon.props += {.Interpolate}
-    weapon.z_layer = .Player
-    weapon.z_index = 1
     weapon.shot_point = tt.alloc_transform(&gm.transform_tree, weapon)
 
     tt.set_parent(weapon, player)
@@ -1745,8 +1747,7 @@ spawn_player :: proc() -> ^Entity
       setup_entity(muzzle_flash, false)
 
       muzzle_flash.props += {.Interpolate}
-      muzzle_flash.z_layer = .Player
-      muzzle_flash.z_index = 2
+      muzzle_flash.layer = .Player
       muzzle_flash.flags.render = false
       muzzle_flash.animation.data[.Idle] = .Muzzle_Flash
 
@@ -1807,7 +1808,7 @@ spawn_npc :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^Entity
   npc.name_str = "Scientist"
   npc.kind = desc.kind
   npc.props += {.Interpolate} + desc.props
-  npc.z_layer = .Enemy
+  npc.layer = .Enemy
   npc.collision_layer = .Enemy
   npc.health = res.creatures[name].health
   npc.animation.data = desc.animations
@@ -1832,7 +1833,7 @@ spawn_creature :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^Ent
   creature.name = name
   creature.kind = desc.kind
   creature.props += {.Interpolate} + desc.props
-  creature.z_layer = .Enemy
+  creature.layer = .Enemy
   creature.collision_layer = .Enemy
   creature.resolve_collision = entity_resolve_collision_creature
   creature.health = res.creatures[name].health
@@ -1875,7 +1876,7 @@ spawn_projectile :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^E
   projectile.name = name
   projectile.kind = res.entities[name].kind
   projectile.props += {.Interpolate, .Kill_After_Time}
-  projectile.z_layer = .Projectile
+  projectile.layer = .Projectile
   projectile.animation.data[.Idle] = .Bullet
   projectile.collision_layer = .Player_Projectile
   projectile.resolve_collision = entity_resolve_collision_projectile
@@ -1886,7 +1887,7 @@ spawn_projectile :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^E
   return projectile
 }
 
-spawn_item :: proc(kind: Item_Kind, pos: v2f32, deferred := false) -> ^Entity
+spawn_item :: proc(kind: Item_Name, pos: v2f32, deferred := false) -> ^Entity
 {
   gm := get_active_game()
 
@@ -1898,7 +1899,7 @@ spawn_item :: proc(kind: Item_Kind, pos: v2f32, deferred := false) -> ^Entity
   item.name = .Item
   item.item_kind = kind
   item.props += {.Interpolate}
-  item.z_index = 100
+  item.layer = .Item
   item.collision_layer = .Item
   item.animation.data = desc.animations
   item.resolve_collision = entity_resolve_collision_item
@@ -1921,6 +1922,7 @@ spawn_corpse :: proc(owner: ^Entity, deferred := false) -> ^Entity
   // corpse.props += owner.props
   // TODO(dg): Flip logic.
   corpse.animation.data[.Idle] = res.creatures[owner.name].corpse
+  corpse.layer = .Corpse
 
   tt.local(corpse).pos = tt.global_pos(owner) + {0, 0}
 
@@ -1928,7 +1930,7 @@ spawn_corpse :: proc(owner: ^Entity, deferred := false) -> ^Entity
   {
     blood_pool := spawn_entity(res.creatures[owner.name].blood_pool, {0, 0}, deferred=deferred)
     blood_pool.props += {.Interpolate}
-    blood_pool.z_index = -1
+    blood_pool.layer = .Blood_Pool
     blood_pool.collision_layer = .Item
 
     entity_play_animation(blood_pool, .Expand, looping=false)
@@ -1951,7 +1953,6 @@ spawn_shadow :: proc(owner: ^Entity, sprite: Sprite_Name, offet: v2f32, deferred
   shadow.color.rgb = 0.01
   shadow.tint.a = 0.5
   shadow.animation.data[.Idle] = sprite
-  shadow.z_index = -999
   tt.local(shadow).pos = offet
 
   tt.set_parent(shadow, owner)
@@ -2204,15 +2205,15 @@ entity_stop_fade :: proc(en: ^Entity, prop: enum{Color, Tint})
   en.fade[prop].state = .Return
 }
 
-entity_equip_weapon :: proc(en: ^Entity, kind: Weapon_Kind)
+entity_equip_weapon :: proc(en: ^Entity, kind: Weapon_Name)
 {
   if !entity_is_valid(en) do return
 
   weapon, ok := entity_child_at(en, 1)
   if !ok do return
 
-  weapon.animation.data[.Idle] = res.weapons[kind].sprite
   weapon.flags.render = kind != .Nil
+  weapon.animation.data[.Idle] = res.weapons[kind].sprite
 
   gm := get_active_game()
   gm.weapon.kind = kind
@@ -2243,13 +2244,13 @@ entity_holster_weapon :: proc(en: ^Entity, holster: bool)
     if holster
     {
       en.equipped.weapon_kind = .Nil
-      weapon.z_layer = .Base
+      weapon.layer = .Weapon_Back
       weapon.flags.interpolate = false
     }
     else
     {
       en.equipped.weapon_kind = gm.weapon.kind
-      weapon.z_layer = .Player
+      weapon.layer = res.weapons[gm.weapon.kind].z_layer
       weapon.flags.interpolate = false
     }
   }
@@ -2564,9 +2565,9 @@ entity_state_bob :: proc(this: ^Entity, ctx: ^Entity_State_Context)
   }
 }
 
-roll_loot_table :: proc(loot_table: Loot_Table_Name) -> Item_Kind
+roll_loot_table :: proc(loot_table: Loot_Table_Name) -> Item_Name
 {
-  result: Item_Kind
+  result: Item_Name
 
   for entry in res.loot_tables[loot_table]
   {
@@ -2633,7 +2634,7 @@ point_on_zone_bounds :: proc(point: v2f32, region: Zone_Name) -> bool
     {0, f32(zone.height)},
   }
 
-  return point_on_bounds(point, bounds)
+  return point_in_bounds(point, bounds)
 }
 
 generate_clump :: proc(kinds: []Entity_Name, count, radius: i32)

@@ -287,7 +287,7 @@ lerp_angle :: proc(current, target, t: $T) -> T where intrinsics.type_is_float(T
   result = current + diff * t
 
   // Ensure result stays in [0, 2π)
-  result = math.mod_f32(result + math.TAU, math.TAU)
+  result = math.mod(result + math.TAU, math.TAU)
   
   return result;
 }
@@ -320,7 +320,6 @@ round :: proc(v: [$N]$T) -> (result: [N]T)
 
 m2x2f32 :: matrix[2,2]f32
 m3x3f32 :: matrix[3,3]f32
-m4x4f32 :: matrix[4,4]f32
 
 IDENTITY_2X2F :: m2x2f32{
   1, 0,
@@ -333,17 +332,9 @@ IDENTITY_3X3F :: m3x3f32{
   0, 0, 1,
 }
 
-IDENTITY_4X4F :: m4x4f32{
-  1, 0, 0, 0,
-  0, 1, 0, 0,
-  0, 0, 1, 0,
-  0, 0, 0, 1,
-}
-
 translation :: proc
 {
   translation_3x3f,
-  translation_4x4f,
 }
 
 @(require_results)
@@ -356,21 +347,9 @@ translation_3x3f :: proc(v: v2f32) -> m3x3f32
   }
 }
 
-@(require_results)
-translation_4x4f :: proc(v: v3f32) -> m4x4f32
-{
-  return {
-    1, 0, 0, v.x,
-    0, 1, 0, v.y,
-    0, 0, 1, v.z,
-    0, 0, 0, 1,
-  }
-}
-
 scale :: proc
 {
   scale_3x3f,
-  scale_4x4f,
 }
 
 @(require_results)
@@ -389,17 +368,6 @@ scale_3x3f :: proc(v: v2f32) -> m3x3f32
   result[0,0] = v.x
   result[1,1] = v.y
   result[2,2] = 1
-  return result
-}
-
-@(require_results)
-scale_4x4f :: proc(v: v3f32) -> m4x4f32
-{
-  result: m4x4f32
-  result[0,0] = v.x
-  result[1,1] = v.y
-  result[2,2] = v.z
-  result[3,3] = 1
   return result
 }
 
@@ -435,7 +403,6 @@ rotation_2x2f :: proc(rads: f32) -> m2x2f32
 rotation :: proc
 {
   rotation_3x3f,
-  rotation_4x4f,
 }
 
 @(require_results)
@@ -448,75 +415,6 @@ rotation_3x3f :: proc(rads: f32) -> m3x3f32
   result[1,1] = math.cos(rads)
   result[2,2] = 1.0
   return result
-}
-
-// NOTE: Taken from core:linalg
-@(require_results)
-rotation_4x4f :: proc(rads: f32, v: v3f32) -> (m: m4x4f32)
-{
-	c := math.cos(rads)
-	s := math.sin(rads)
-
-	u := normalize(v)
-	t := u * (1-c)
-
-	m = IDENTITY_4X4F
-
-	m[0][0] = c + t[0]*u[0]
-	m[0][1] = 0 + t[0]*u[1] + s*u[2]
-	m[0][2] = 0 + t[0]*u[2] - s*u[1]
-	m[0][3] = 0
-
-	m[1][0] = 0 + t[1]*u[0] - s*u[2]
-	m[1][1] = c + t[1]*u[1]
-	m[1][2] = 0 + t[1]*u[2] + s*u[0]
-	m[1][3] = 0
-
-	m[2][0] = 0 + t[2]*u[0] + s*u[1]
-	m[2][1] = 0 + t[2]*u[1] - s*u[0]
-	m[2][2] = c + t[2]*u[2]
-	m[2][3] = 0
-
-  return
-}
-
-@(require_results)
-rotation_x_4x4f :: proc(rads: f32) -> m4x4f32
-{
-  using math
-
-  return {
-    1, 0, 0, 0,
-    0, cos(rads), -sin(rads), 0,
-    0, sin(rads), cos(rads), 0,
-    0, 0, 0, 1,
-  }
-}
-
-@(require_results)
-rotation_y_4x4f :: proc(rads: f32) -> m4x4f32
-{
-  using math
-
-  return {
-    cos(rads), 0, sin(rads), 0,
-    0, 1, 0, 0,
-    -sin(rads), 0, cos(rads), 0,
-    0, 0, 0, 1,
-  }
-}
-
-@(require_results)
-rotation_z_4x4f :: proc(rads: f32) -> m4x4f32
-{
-  using math
-
-  return {
-    cos(rads), -sin(rads), 0, 0,
-    sin(rads), cos(rads), 0, 0,
-    0, 0, 1, 0,
-    0, 0, 0, 1,
-  }
 }
 
 @(require_results)
@@ -538,58 +436,4 @@ orthographic :: proc(left, right, top, bot: f32) -> m3x3f32
   result[1,2] = -(top + bot) / (top - bot)
   result[2,2] = 1.0
   return result
-}
-
-@(require_results)
-perspective :: proc(fov, aspect, near, far: f32) -> m4x4f32
-{
-  tan_half_fov := math.tan(0.5 * fov)
-
-  result: m4x4f32
-	result[0,0] = +1 / (aspect * tan_half_fov)
-	result[1,1] = +1 / tan_half_fov
-	result[2,2] = +(far + near) / (far - near)
-	result[2,3] = -2*far*near / (far - near)
-	result[3,2] = +1
-  
-  result[1] = -result[1]
-  result[2] = -result[2]
-
-	return result
-}
-
-lookat :: proc
-{
-  lookat_target,
-  lookat_fru,
-}
-
-@(require_results)
-lookat_target :: proc(eye, target, up: v3f32) -> m4x4f32
-{
-  assert(length(target - eye) != 0.0)
-
-	f := normalize(target - eye)
-	s := normalize(cross(f, up))
-	u := cross(s, f)
-
-	return {
-		+s.x, +s.y, +s.z, -dot(s, eye),
-		+u.x, +u.y, +u.z, -dot(u, eye),
-		-f.x, -f.y, -f.z, -dot(f, eye),
-		   0,    0,    0,            1,
-	}
-}
-
-@(require_results)
-lookat_fru :: proc(eye, f, r, u: v3f32) -> m4x4f32
-{
-  u := -u
-
-	return {
-		+r.x, +r.y, +r.z, -dot(r, eye),
-		-u.x, -u.y, -u.z, +dot(u, eye),
-		-f.x, -f.y, -f.z, +dot(f, eye),
-		   0,    0,    0,            1,
-	}
 }
