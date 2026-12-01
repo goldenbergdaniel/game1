@@ -10,6 +10,12 @@ Circle :: struct
   radius: f32,
 }
 
+Rect :: struct
+{
+  origin: v2f32,
+  size:   v2f32,
+}
+
 Polygon :: struct
 {
   vertices: [dynamic; 8]v2f32,
@@ -25,6 +31,12 @@ Shape :: union
 point_point_overlap :: proc(a: v2f32, b: v2f32) -> bool
 {
   return a == b
+}
+
+point_rect_overlap :: proc(point: v2f32, rect: Rect) -> bool
+{
+  return point.x >= rect.origin.x && point.x <= rect.origin.x + rect.size.x &&
+         point.y >= rect.origin.y && point.y <= rect.origin.y + rect.size.y
 }
 
 point_circle_overlap :: proc(point: v2f32, circle: Circle) -> bool
@@ -51,12 +63,6 @@ point_polygon_overlap :: proc(point: v2f32, polygon: Polygon) -> bool
   }
 
   return inside
-}
-
-point_in_bounds :: proc(point: v2f32, bounds: [2]Range(f32)) -> bool
-{
-  return (point.x > bounds.x.min && point.x < bounds.x.max) && 
-         (point.y > bounds.y.min && point.y < bounds.y.max)
 }
 
 circle_circle_overlap :: proc(a, b: Circle) -> bool

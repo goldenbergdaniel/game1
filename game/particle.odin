@@ -86,6 +86,7 @@ particle_update :: proc(par: ^Particle, dt: f32)
   desc := &res.particles[par.name]
 
   par.vel += desc.vel_dt * dt
+
   par.pos += par.vel * dt
 
   par.rot += desc.rot_dt * dt

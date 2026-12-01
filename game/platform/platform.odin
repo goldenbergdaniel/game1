@@ -79,6 +79,8 @@ create_window :: proc(desc: Window_Desc, arena: ^mem.Arena) -> Window
 		os.exit(1)
 	}
 
+	// log.infof("[platform]: %i\n", sdl.GetVersion())
+
 	window_flags: sdl.WindowFlags
 
 	when ODIN_OS == .Darwin

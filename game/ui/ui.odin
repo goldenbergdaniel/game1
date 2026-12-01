@@ -25,8 +25,6 @@ Tree :: struct
   mouse_btn_down:  [Mouse_Btn_Kind]bool,
   perm_arena:      ^mem.Arena,
   temp_arena:      ^mem.Arena,
-  ref_pos:         [2]f32,
-  ref_size:        [2]f32,
 }
 
 tree_init :: proc(tree: ^Tree, cap: int, perm_arena, temp_arena: ^mem.Arena)
@@ -170,7 +168,6 @@ tree_resolve_layout :: proc(tree: ^Tree)
 
       if .Floating in box.props
       {
-        // box.computed_rel_pos = (box.offset - tree.ref_pos) * tree.ref_size
         box.computed_rel_pos = box.offset
       }
 
@@ -179,7 +176,6 @@ tree_resolve_layout :: proc(tree: ^Tree)
         if .Floating in child.props do continue
 
         offset += child.offset
-        // offset += (child.offset - tree.ref_pos) * tree.ref_size
 
         for axis in 0..<2
         {
@@ -222,20 +218,6 @@ tree_resolve_layout :: proc(tree: ^Tree)
       box.color.rgb *= box.shade
     }
   }
-
-  // - Final final pass ---
-  {
-    iter := make_iterator_flat(tree)
-    for box in iterate_flat(&iter)
-    {
-      // fmt.println(node.name, box.rect_pos, box.rect_dim)
-
-      // box.rect_pos = (box.rect_pos - tree.ref_pos) + tree.ref_size * 0.5
-      // box.rect_dim = (box.rect_pos - tree.ref_pos) + tree.ref_size * 0.5
-
-      // fmt.println(node.name, box.rect_pos, box.rect_dim)
-    }
-  }
 }
 
 @(private)
@@ -260,12 +242,8 @@ tree_resolve_signals :: proc(tree: ^Tree)
   }
 }
 
-tree_resolve :: proc(tree: ^Tree, rel_pos, rel_size: [2]f32)
+tree_resolve :: proc(tree: ^Tree)
 {
-  tree.ref_pos = rel_pos
-  tree.ref_size.x = rel_size.x if rel_size.x > 0 else 1
-  tree.ref_size.y = rel_size.x if rel_size.x > 0 else 1
-
   tree_resolve_layout(tree)
   tree_resolve_signals(tree)
 }

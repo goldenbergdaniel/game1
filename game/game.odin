@@ -194,7 +194,7 @@ game_start :: proc(gm: ^Game)
   spawn_entity(.Stump, {400, 100})
   spawn_entity(.Stump, {100, 400})
 
-  play_sound(.Minecraft, volume=global.audio.music_volume)
+  // play_sound(.Minecraft, volume=global.audio.music_volume)
 
   set_active_game(nil)
 }
@@ -404,7 +404,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
     // debug_circle(tt.global_pos(player) + weapon_desc.hold_off, 1, {1, 0, 0, 0})
 
     // - Rotate equipped weapon ---
-    if player.equipped.weapon_kind != .Nil
+    if player.equipped.weapon_name != .Nil
     {
       pivot := tt.global_pos(player)
       pivot.x += weapon_desc.hold_off.x * -1 if player.flip_h else 1
@@ -585,6 +585,19 @@ game_tick :: proc(gm: ^Game, dt: f32)
   else
   {
     player.vel = {}
+  }
+
+  {
+    x := int(tt.local(player).pos.x)
+    y := int(tt.local(player).pos.y)
+
+    color: v4f32
+    color.r = cast(f32) res.map_image.data[(y * res.map_image.width + x) * 4 + 0]
+    color.g = cast(f32) res.map_image.data[(y * res.map_image.width + x) * 4 + 1]
+    color.b = cast(f32) res.map_image.data[(y * res.map_image.width + x) * 4 + 2]
+    color.a = cast(f32) res.map_image.data[(y * res.map_image.width + x) * 4 + 3]
+
+    // println(color)
   }
 
   // - Creature ---
@@ -1268,33 +1281,26 @@ Camera :: struct
   rot: f32,
 }
 
-@(require_results)
-camera_bounds :: proc(margin: f32) -> [2]Range(f32)
-{
-  gm := get_active_game()
+CAMERA_DEFAULT :: Camera{{0, 0}, {1, 1}, 0}
 
-  return {
-    {gm.camera.pos.x - margin, gm.camera.pos.x + user.viewport.z + margin},
-    {gm.camera.pos.y - margin, gm.camera.pos.y + user.viewport.w + margin},
-  }
+@(require_results)
+camera_rect :: proc(cam: Camera, margin: f32) -> Rect
+{
+  return Rect{cam.pos - margin, user.viewport.zw + margin}
 }
 
 @(require_results)
-screen_to_world :: proc(pos: v2f32, cam: Camera) -> (result: v2f32)
+screen_to_world :: proc(pos: v2f32, cam: Camera) -> v2f32
 {
   scale := VIEWPORT_SIZE / user.viewport.zw
-  result = (pos - user.viewport.xy) * scale + cam.pos
-
-  return
+  return (pos - user.viewport.xy) * scale + cam.pos
 }
 
 @(require_results)
-world_to_screan :: proc(pos: v2f32, cam: Camera) -> (result: v2f32)
+world_to_screen :: proc(pos: v2f32, cam: Camera) -> v2f32
 {
   scale := user.viewport.zw / VIEWPORT_SIZE
-  result = (pos - cam.pos) * scale + user.viewport.xy
-
-  return
+  return (pos - cam.pos) * scale + user.viewport.xy
 }
 
 Noise_Source :: struct
@@ -1350,7 +1356,7 @@ set_active_zone :: proc(zone: Zone_Name, regen := false)
   {
     switch en.flags.zone_change_op
     {
-    case .Reset:
+    case .Clear:
       free_entity(gm, &en)
 
     case .Persist:
@@ -1402,13 +1408,13 @@ Entity :: struct
     update:          bool | 1,
     render:          bool | 1,
     interpolate:     bool | 1,
-    zone_change_op:  enum{Reset, Persist, Move} | 2,
+    zone_change_op:  enum{Clear, Persist, Move} | 2,
   },
   props:             bit_set[Entity_Prop],
   name:              Entity_Name,
   name_str:          string,
   kind:              Entity_Kind,
-  item_kind:         Item_Name,
+  item_name:         Item_Name,
   #subtype xform:    tt.Transform,
   vel:               v2f32,
   input_dir:         v2f32,
@@ -1423,8 +1429,8 @@ Entity :: struct
   sprite:            Sprite_Name,
   collider:          Shape,
   collision_layer:   Collision_Layer,
-  resolve_collision: proc(this, other: ^Entity, action: enum{Enter, Stay, Exit}),
   layer:             Entity_Layer,
+  resolve_collision: proc(this, other: ^Entity, action: enum{Enter, Stay, Exit}),
   attack_timer:      Timer,
   death_timer:       Timer,
   hurt_grace_timer:  Timer,
@@ -1462,7 +1468,7 @@ Entity :: struct
   },
   equipped:          struct
   {
-    weapon_kind:     Weapon_Name,
+    weapon_name:     Weapon_Name,
     muzzle_timer:    Timer,
   },
   shot_point:        tt.Transform,
@@ -1537,20 +1543,19 @@ Entity_State_Context :: struct
   dt: f32,
 }
 
-Entity_Layer :: enum
+Entity_Layer :: enum i16
 {
-  Blood_Pool,
+  Blood_Pool = -2,
   Corpse,
-  Base, 
-  Enemy, 
+  Base = 0,
+  Item,
   Weapon_Back,
   Player, 
   Weapon_Front, 
-  Item,
   Projectile,
 }
 
-Collision_Layer :: enum
+Collision_Layer :: enum i16
 {
   Nil,
   Player,
@@ -1808,7 +1813,7 @@ spawn_npc :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^Entity
   npc.name_str = "Scientist"
   npc.kind = desc.kind
   npc.props += {.Interpolate} + desc.props
-  npc.layer = .Enemy
+  npc.layer = .Base
   npc.collision_layer = .Enemy
   npc.health = res.creatures[name].health
   npc.animation.data = desc.animations
@@ -1833,7 +1838,7 @@ spawn_creature :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^Ent
   creature.name = name
   creature.kind = desc.kind
   creature.props += {.Interpolate} + desc.props
-  creature.layer = .Enemy
+  creature.layer = .Base
   creature.collision_layer = .Enemy
   creature.resolve_collision = entity_resolve_collision_creature
   creature.health = res.creatures[name].health
@@ -1887,17 +1892,17 @@ spawn_projectile :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^E
   return projectile
 }
 
-spawn_item :: proc(kind: Item_Name, pos: v2f32, deferred := false) -> ^Entity
+spawn_item :: proc(name: Item_Name, pos: v2f32, deferred := false) -> ^Entity
 {
   gm := get_active_game()
 
   item := alloc_entity(gm)
   setup_entity(item, deferred)
 
-  desc := &res.items[kind]
+  desc := &res.items[name]
 
   item.name = .Item
-  item.item_kind = kind
+  item.item_name = name
   item.props += {.Interpolate}
   item.layer = .Item
   item.collision_layer = .Item
@@ -1919,12 +1924,11 @@ spawn_corpse :: proc(owner: ^Entity, deferred := false) -> ^Entity
   setup_entity(corpse, deferred)
 
   corpse.props += {.Interpolate}
-  // corpse.props += owner.props
-  // TODO(dg): Flip logic.
+  corpse.flip_h = owner.flip_h
   corpse.animation.data[.Idle] = res.creatures[owner.name].corpse
   corpse.layer = .Corpse
 
-  tt.local(corpse).pos = tt.global_pos(owner) + {0, 0}
+  tt.local(corpse).pos = tt.global_pos(owner)
 
   // - Blood pool ---
   {
@@ -1953,6 +1957,7 @@ spawn_shadow :: proc(owner: ^Entity, sprite: Sprite_Name, offet: v2f32, deferred
   shadow.color.rgb = 0.01
   shadow.tint.a = 0.5
   shadow.animation.data[.Idle] = sprite
+
   tt.local(shadow).pos = offet
 
   tt.set_parent(shadow, owner)
@@ -2081,7 +2086,7 @@ entity_resolve_collision_projectile :: proc(this, other: ^Entity, action: enum{E
 entity_resolve_collision_item :: proc(this, other: ^Entity, action: enum{Enter, Stay, Exit})
 {
   gm := get_active_game()
-  gm.player_inventory.items[this.item_kind] += 1
+  gm.player_inventory.items[this.item_name] += 1
   kill_entity(this)
 }
 
@@ -2225,7 +2230,7 @@ entity_equip_weapon :: proc(en: ^Entity, kind: Weapon_Name)
   else
   {
     gm.weapon.holstered = true
-    en.equipped.weapon_kind = kind
+    en.equipped.weapon_name = kind
   }
 }
 
@@ -2243,13 +2248,13 @@ entity_holster_weapon :: proc(en: ^Entity, holster: bool)
   {
     if holster
     {
-      en.equipped.weapon_kind = .Nil
+      en.equipped.weapon_name = .Nil
       weapon.layer = .Weapon_Back
       weapon.flags.interpolate = false
     }
     else
     {
-      en.equipped.weapon_kind = gm.weapon.kind
+      en.equipped.weapon_name = gm.weapon.kind
       weapon.layer = res.weapons[gm.weapon.kind].z_layer
       weapon.flags.interpolate = false
     }
@@ -2421,7 +2426,7 @@ entity_state_wander :: proc(en: ^Entity, ctx: ^Entity_State_Context)
       point.y *= -1 if rand.boolean() else 1
       point += en_pos
 
-      if point_on_zone_bounds(point, gm.active_zone) do break
+      if point_in_zone_bounds(point, gm.active_zone) do break
 
       attempts += 1
     }
@@ -2484,7 +2489,7 @@ entity_state_flee :: proc(en: ^Entity, ctx: ^Entity_State_Context)
       point.y *= -1 if rand.boolean() else 1
       point += en_pos
 
-      if point_on_zone_bounds(point, gm.active_zone) do break
+      if point_in_zone_bounds(point, gm.active_zone) do break
     }
 
     flee.point = point
@@ -2624,17 +2629,11 @@ tile_coord_from_idx :: proc(idx: int) -> Tile_Coord
   return {f32(idx % (zone.width / TILE_SIZE)), f32(idx / (zone.width / TILE_SIZE))}
 }
 
-point_on_zone_bounds :: proc(point: v2f32, region: Zone_Name) -> bool
+point_in_zone_bounds :: proc(point: v2f32, region: Zone_Name) -> bool
 {
   gm := get_active_game()
   zone := res.zones[gm.active_zone]
-
-  bounds := [2]Range(f32) {
-    {0, f32(zone.width)},
-    {0, f32(zone.height)},
-  }
-
-  return point_in_bounds(point, bounds)
+  return point_rect_overlap(point, Rect{{0, 0}, {f32(zone.width), f32(zone.height)}})
 }
 
 generate_clump :: proc(kinds: []Entity_Name, count, radius: i32)
@@ -2657,34 +2656,13 @@ generate_clump :: proc(kinds: []Entity_Name, count, radius: i32)
   }
 }
 
-generate_wilderness :: proc() {
+generate_wilderness :: proc()
+{
   gm := get_active_game()
   zone := res.zones[.Wilderness]
-  size := zone.width / TILE_SIZE * zone.height / TILE_SIZE
+  size := (zone.width / TILE_SIZE) * (zone.height / TILE_SIZE)
 
   mem.zero(&gm.tiles[0], size_of(gm.tiles))
-
-  for tile_idx in 0..<len(gm.tiles[:size])
-  {
-    sprite: Sprite_Name
-
-    roll := rand.range_i32({1, 50})
-    switch roll
-    {
-    case 1:
-      sprite = .Tile_Grass_2
-    case 2:
-      sprite = .Tile_Grass_3
-    case:
-      sprite = .Tile_Grass_1
-    }
-
-    gm.tiles[tile_idx].sprite = sprite
-
-    @(static)
-    rotations := [4]f16{0, math.PI/2, math.PI, 3*math.PI/2}
-    gm.tiles[tile_idx].rot = rotations[rand.range_i32({0, 3})]
-  }
 
   for _ in 0..<8
   {
@@ -2728,10 +2706,10 @@ generate_shop :: proc()
 {
   gm := get_active_game()
   zone := res.zones[.Shop]
+  size := (zone.width / TILE_SIZE) * (zone.height / TILE_SIZE)
 
   mem.zero(&gm.tiles[0], size_of(gm.tiles))
 
-  size := zone.width / TILE_SIZE * zone.height / TILE_SIZE
   for tile_idx in 0..<len(gm.tiles[:size])
   {
     sprite: Sprite_Name

@@ -27,6 +27,7 @@ Resources :: struct
   weapons:     [Weapon_Name]Weapon_Desc,
   items:       [Item_Name]Item_Desc,
   loot_tables: [Loot_Table_Name][dynamic]Loot_Table_Entry,
+  map_image:   Image, 
 }
 
 Action_Name :: enum
@@ -164,10 +165,10 @@ Sprite_Name :: enum int
   Duck_Male_Idle_2,
   Duck_Male_Idle_3,
   Duck_Male_Idle_4,
-  Duck_Male_Walk_1,
-  Duck_Male_Walk_2,
-  Duck_Male_Walk_3,
-  Duck_Male_Walk_4,
+  // Duck_Male_Walk_1,
+  // Duck_Male_Walk_2,
+  // Duck_Male_Walk_3,
+  // Duck_Male_Walk_4,
   Duck_Male_Corpse,
 
   Shadow_Rabbit_Idle,
@@ -213,12 +214,6 @@ Sprite_Name :: enum int
   Heart_Critical_6,
   Heart_Dead,
 
-  Tile_Dirt,
-  Tile_Grass_1,
-  Tile_Grass_2,
-  Tile_Grass_3,
-  Tile_Stone_1,
-  Tile_Stone_2,
   Tile_Wall,
   Tile_Plank_1,
   Tile_Plank_2,
@@ -255,7 +250,6 @@ Animation_Name :: enum
   Squirrel_Walk,
 
   Duck_Male_Idle,
-  Duck_Male_Walk,
 
   Blood_Pool_Expand_M,
   Blood_Pool_Expand_L,
@@ -463,6 +457,13 @@ Loot_Table_Entry :: struct #all_or_none
   rate: f32,
 }
 
+Image :: struct
+{
+  data:   []byte,
+  width:  int,
+  height: int,
+}
+
 res: Resources
 
 init_resources :: proc(arena: ^mem.Arena)
@@ -492,6 +493,10 @@ init_resources :: proc(arena: ^mem.Arena)
     }
 
     res.textures[.Ground] = render.create_texture(img.pixels[:], img.width, img.height, .R8G8B8A8_SRGB)
+
+    res.map_image.data = img.pixels[:]
+    res.map_image.width = img.width
+    res.map_image.height = img.height
   }
 
   // - Sprites ---
@@ -617,7 +622,7 @@ init_resources :: proc(arena: ^mem.Arena)
     res.sprites[.Squirrel_Corpse].pivot = {6.5, 4.0, 0}
 
     res.sprites[.Shadow_Rabbit_Idle].pivot = {5.0, 0.5, 0}
-
+    
     for &sprite in res.sprites
     {
       sprite.pivot.xy /= sprite.size if sprite.pivot.z == 0 else 1
@@ -845,14 +850,6 @@ init_resources :: proc(arena: ^mem.Arena)
           {sprite=.Duck_Male_Idle_4, duration=0.3},
         },
       },
-      .Duck_Male_Walk = {
-        frames = {
-          {sprite=.Duck_Male_Walk_1, duration=0.2},
-          {sprite=.Duck_Male_Walk_2, duration=0.2},
-          {sprite=.Duck_Male_Walk_3, duration=0.2},
-          {sprite=.Duck_Male_Walk_4, duration=0.2},
-        },
-      },
 
       .Zombie_Idle = {
         frames = {
@@ -1055,7 +1052,6 @@ init_resources :: proc(arena: ^mem.Arena)
         props = {.Flee_Noise},
         animations = #partial {
           .Idle = .Duck_Male_Idle,
-          .Walk = .Duck_Male_Walk,
         },
         collider = Circle{
           origin = {0, -2},

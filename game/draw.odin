@@ -280,10 +280,10 @@ draw_wui_quad :: proc(
   p3 := xform * v3f32{1, 1, 1}
   p4 := xform * v3f32{0, 1, 1}
 
-  p1.xy = world_to_screan(p1.xy, camera)
-  p2.xy = world_to_screan(p2.xy, camera)
-  p3.xy = world_to_screan(p3.xy, camera)
-  p4.xy = world_to_screan(p4.xy, camera)
+  p1.xy = world_to_screen(p1.xy, camera)
+  p2.xy = world_to_screen(p2.xy, camera)
+  p3.xy = world_to_screen(p3.xy, camera)
+  p4.xy = world_to_screen(p4.xy, camera)
 
   tl, tr, br, bl := render.uv_from_rect(f32(res.textures[.Sprite_Atlas].width), 
                                         f32(res.textures[.Sprite_Atlas].height),
@@ -382,10 +382,10 @@ draw_world_text :: proc(
     p3 := xform * v3f32{1, 1, 1}
     p4 := xform * v3f32{0, 1, 1}
 
-    p1.xy = world_to_screan(p1.xy, camera)
-    p2.xy = world_to_screan(p2.xy, camera)
-    p3.xy = world_to_screan(p3.xy, camera)
-    p4.xy = world_to_screan(p4.xy, camera)
+    p1.xy = world_to_screen(p1.xy, camera)
+    p2.xy = world_to_screen(p2.xy, camera)
+    p3.xy = world_to_screen(p3.xy, camera)
+    p4.xy = world_to_screen(p4.xy, camera)
 
     push_vertex(GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
     push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
@@ -486,10 +486,10 @@ draw_world_decorated_text :: proc(
         p3 := xform * v3f32{1, 1, 1}
         p4 := xform * v3f32{0, 1, 1}
 
-        p1.xy = world_to_screan(p1.xy, camera)
-        p2.xy = world_to_screan(p2.xy, camera)
-        p3.xy = world_to_screan(p3.xy, camera)
-        p4.xy = world_to_screan(p4.xy, camera)
+        p1.xy = world_to_screen(p1.xy, camera)
+        p2.xy = world_to_screen(p2.xy, camera)
+        p3.xy = world_to_screen(p3.xy, camera)
+        p4.xy = world_to_screen(p4.xy, camera)
 
         push_vertex(GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
         push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
@@ -534,22 +534,25 @@ game_draw :: proc(gm: ^Game)
   draw_st.push_data.vertex_buf = draw_st.sprite_vertex_buf.addr
   render.push_data(&draw_st.push_data, size_of(draw_st.push_data))
 
-  draw_texture(.Ground, {0, 0}, {MAP_SIZE, MAP_SIZE})
+  if gm.active_zone == .Wilderness
+  {
+    draw_texture(.Ground, {0, 0}, {MAP_SIZE, MAP_SIZE})
+  }
 
   // - Draw region ---
-  // for tile_idx in 0..<len(gm.tiles)
-  // {
-  //   tile := &gm.tiles[tile_idx]
-  //   if tile.sprite != .Nil
-  //   {
-  //     pos := cast(v2f32) tile_coord_from_idx(tile_idx)
-  //     pos *= TILE_SIZE
-  //     // pos += ({REGION_SPAN, REGION_SPAN}) * v2f32(region_coord)
-  //     pos += {TILE_SIZE/2.0, TILE_SIZE/2.0}
+  for tile_idx in 0..<len(gm.tiles)
+  {
+    tile := &gm.tiles[tile_idx]
+    if tile.sprite != .Nil
+    {
+      pos := cast(v2f32) tile_coord_from_idx(tile_idx)
+      pos *= TILE_SIZE
+      // pos += ({REGION_SPAN, REGION_SPAN}) * v2f32(region_coord)
+      pos += {TILE_SIZE/2.0, TILE_SIZE/2.0}
 
-  //     draw_sprite(tile.sprite, pos, scl={1.01, 1.01}, rot=f32(tile.rot))
-  //   }
-  // }
+      draw_sprite(tile.sprite, pos, scl={1.01, 1.01}, rot=f32(tile.rot))
+    }
+  }
 
   // TODO(dg): Have one array of render objects so that entities,
   //           particles, and other objects can be sorted together.
@@ -559,7 +562,7 @@ game_draw :: proc(gm: ^Game)
   en_targets_cnt: int
   for &en in gm.entities do if en.flags.render
   {
-    if point_in_bounds(tt.global_pos(en), camera_bounds(10))
+    if point_rect_overlap(tt.global_pos(en), camera_rect(gm.camera, 10))
     {
       en_targets[en_targets_cnt] = &en
       en_targets_cnt += 1
@@ -593,6 +596,8 @@ game_draw :: proc(gm: ^Game)
   // - Draw particle ---
   for &par in gm.particles do if .Render in par.props
   {
+    if !point_rect_overlap(par.pos, camera_rect(gm.camera, 10)) do continue
+
     desc := &res.particles[par.name]
     draw_sprite(desc.sprite, par.pos, par.scl, par.rot, par.tint, par.color)
   }
@@ -603,6 +608,9 @@ game_draw :: proc(gm: ^Game)
     for &den in gm.debug_entities do if den.flags.render
     {
       den_pos := tt.global_pos(den)
+
+      if !point_rect_overlap(den_pos, camera_rect(gm.camera, 10)) do continue
+
       den_scl := tt.global_scl(den)
       den_rot := tt.global_rot(den)
       draw_sprite(den.sprite, den_pos, den_scl, den_rot, den.tint, den.color)
@@ -620,14 +628,14 @@ game_draw :: proc(gm: ^Game)
 // UI ////////////////////////////////////////////////////////////////////////////////////
 
 
-ui_draw :: proc(tree: ^ui.Tree, space: enum{Screen, World}, camera := Camera{{0, 0}, {1, 1}, 0})
+ui_draw :: proc(tree: ^ui.Tree, space: enum{Screen, World}, camera := CAMERA_DEFAULT)
 {
   scratch := mem.temp_begin(mem.get_scratch())
   defer mem.temp_end(scratch)
 
   window_size := platform.window_get_size(&user.window)
 
-  ui.tree_resolve(tree, camera.pos, camera.scl)
+  ui.tree_resolve(tree)
 
   render.transition_image(render.get_color_target(), .Color_Attachment)
   
