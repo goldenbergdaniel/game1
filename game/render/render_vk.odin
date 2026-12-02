@@ -6,7 +6,6 @@ import "base:runtime"
 import "core:fmt"
 import "core:log"
 import "core:os"
-import "ext:sdl"
 import vk "ext:vulkan"
 import "ext:vma"
 import "../basic/mem"
@@ -434,7 +433,7 @@ vk_push_data :: proc(data: rawptr, size, offset: int)
 vk_draw :: proc(vertex_count, instance_count, first_vertex, first_instance: uint)
 {
   cmd := g.frames[g.frame_idx].cmd
-  vk.CmdDraw(cmd, u32(vertex_count),u32(instance_count), u32(first_vertex), u32(first_instance))
+  vk.CmdDraw(cmd, u32(vertex_count), u32(instance_count), u32(first_vertex), u32(first_instance))
 }
 
 vk_draw_indexed :: proc(index_count, instance_count, first_index, first_instance: uint)
@@ -451,7 +450,7 @@ vk_init_instance :: proc()
   result: vk.Result
   next: rawptr
 
-  vk.load_proc_addresses_global(rawptr(sdl.Vulkan_GetVkGetInstanceProcAddr()))
+  vk.load_proc_addresses_global(rawptr(platform.vk_get_proc_address()))
   assert(vk.CreateInstance != nil, "\033[31mFatal [render_vk]: Failed to load Vulkan API.")
 
   layers := [?]cstring{
@@ -526,10 +525,10 @@ vk_init_instance :: proc()
 
   // - Surface ---
 
-  sdl_ok := sdl.Vulkan_CreateSurface(g.window.handle, g.instance, nil, &g.surface)
+  sdl_ok := platform.vk_create_surface(g.window.handle, g.instance, nil, &g.surface)
   if !sdl_ok
   {
-    fmt.println("[FATAL] --- [render_vk]: Failed to create Vulkan surface:", sdl.GetError())
+    fmt.println("[FATAL] --- [render_vk]: Failed to create Vulkan surface.")
     os.exit(1)
   }
 }
@@ -591,7 +590,7 @@ vk_create_device :: proc() -> VK_Device
     vk.GetPhysicalDeviceFormatProperties(device.physical, format, &props)
     if .DEPTH_STENCIL_ATTACHMENT in props.optimalTilingFeatures
     {
-      fmt.printf("[INFO ] --- [render_vk]: Selected depth format '%v'.\n", format)
+      // fmt.printf("[INFO ] --- [render_vk]: Selected depth format '%v'.\n", format)
       device.depth_format = format
       break
     }
@@ -695,7 +694,7 @@ vk_create_swapchain :: proc(old_swapchain: ^VK_Swapchain) -> VK_Swapchain
   vk_check(vk.GetPhysicalDeviceSurfacePresentModesKHR(g.device.physical, g.surface, &modes_count, &modes[0]))
 
   present_mode: vk.PresentModeKHR = .FIFO
-  when USE_MAILBOX do for mode in modes[:modes_count]
+  when !ENABLE_VSYNC do for mode in modes[:modes_count]
   {
     if mode == .MAILBOX
     {
@@ -724,10 +723,9 @@ vk_create_swapchain :: proc(old_swapchain: ^VK_Swapchain) -> VK_Swapchain
       break
     }
   }
-
-  width, height: i32
-  sdl.GetWindowSizeInPixels(g.window.handle, &width, &height)
-  swapchain.extent = {u32(width), u32(height)}
+ 
+  swaphain_size := platform.window_get_size_in_pixels(g.window)
+  swapchain.extent = vk.Extent2D{u32(swaphain_size.x), u32(swaphain_size.y)}
 
   swapchain_ci := vk.SwapchainCreateInfoKHR{
     sType = .SWAPCHAIN_CREATE_INFO_KHR,

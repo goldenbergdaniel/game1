@@ -12,8 +12,8 @@ import "platform"
 import "render"
 import "ui"
 
-VIEWPORT_WIDTH  :: 240.0 // 192.0 or 240.0
-VIEWPORT_HEIGHT :: 135.0 // 108.0 or 135.0
+VIEWPORT_WIDTH  :: 240.0
+VIEWPORT_HEIGHT :: 135.0
 VIEWPORT_SIZE   :: v2f32{VIEWPORT_WIDTH, VIEWPORT_HEIGHT}
 TIME_STEP       :: 1.0 / 60
 
@@ -62,11 +62,10 @@ main :: proc()
     width = 1280,
     height = 720,
     props = {.Vsync, .Resizeable},
-    renderer = .Vulkan,
   }
   user.window = platform.create_window(window_desc, &user.perm_arena)
 
-  render.init_device(&user.window, &user.perm_arena, &user.frame_arena)
+  render.init_graphics_device(&user.window, &user.perm_arena, &user.frame_arena)
 
   init_resources(&user.perm_arena)
   init_draw()
@@ -174,7 +173,6 @@ main :: proc()
       {
         game_draw(&res_game)
         ui_draw(&global.wui_tree, .World, res_game.camera)
-        // println(user.viewport.zw / {VIEWPORT_WIDTH, VIEWPORT_HEIGHT})
       }
 
       ui_draw(&user.gui_tree, .Screen)
@@ -210,7 +208,7 @@ logger_proc :: proc(
   location := #caller_location,
 ){
   level_str: string
-  color_code: string = "\033[0m"
+  color_str: string = "\033[0m"
 
   switch level
   {
@@ -222,18 +220,18 @@ logger_proc :: proc(
 
   case .Warning:
     level_str = "WARN "
-    color_code = "\033[33m"
+    color_str = "\033[33m"
 
   case .Error:
     level_str = "ERROR"
-    color_code = "\033[31m"
+    color_str = "\033[31m"
 
   case .Fatal:
     level_str = "FATAL"
-    color_code = "\033[31m"
+    color_str = "\033[31m"
   }
 
-  printf("%s[%s] --- %s\033[0m", color_code, level_str, text)
+  printf("%s[%s] --- %s\033[0m", color_str, level_str, text)
 }
 
 v2f32 :: [2]f32

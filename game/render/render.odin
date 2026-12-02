@@ -4,17 +4,21 @@ import "core:log"
 import "../basic/mem"
 import "../platform"
 
-BACKEND :: #config(RENDER_BACKEND, "vulkan")
-#assert(BACKEND == "vulkan")
+when ODIN_OS == .Linux || ODIN_OS == .Windows
+{
+	BACKEND :: "vulkan"
+}
+else when ODIN_OS == .Darwin
+{
+	BACKEND :: "metal"
+}
 
-USE_MAILBOX          :: false
+ENABLE_VSYNC         :: true
 NUM_FRAMES_IN_FLIGHT :: 2
-MAX_INSTANCES        :: 10000
 
 v2f32   :: [2]f32
 v4f32   :: [4]f32
 m3x3f32 :: matrix[3,3]f32
-m4x4f32 :: matrix[4,4]f32
 
 Command_Buffer :: struct #raw_union
 {
@@ -138,7 +142,7 @@ Renderer :: struct
 
 renderer: Renderer
 
-init_device :: proc(window: ^platform.Window, perm_arena, frame_arena: ^mem.Arena)
+init_graphics_device :: proc(window: ^platform.Window, perm_arena, frame_arena: ^mem.Arena)
 {
   renderer.window = window
   renderer.perm_arena = perm_arena
@@ -162,6 +166,8 @@ init_renderer :: proc(textures: []Image)
 
 recreate_swapchain :: proc()
 {
+  if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
+
   when BACKEND == "vulkan"
   {
     vk_recreate_swapchain()
@@ -222,6 +228,8 @@ create_texture :: proc(data: []byte, width, height: int, format: Image_Format) -
 @(require_results)
 create_graphics_pipeline :: proc(desc: Graphics_Pipeline_Desc) -> Pipeline
 {
+  if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
+
   result: Pipeline
 
   when BACKEND == "vulkan"
@@ -281,8 +289,8 @@ begin_pass :: proc(pass: Pass)
   if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
   if renderer.pass_open do log.panic("[render]: Render pass is already open!\n")
 
-  renderer.pass_open = true
   renderer.pass = pass
+  renderer.pass_open = true
 
   when BACKEND == "vulkan"
   {
@@ -295,38 +303,38 @@ end_pass :: proc()
   if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
   if !renderer.pass_open do log.panic("[render]: Render pass is already closed!\n")
 
-  renderer.pass = {}
-  renderer.pass_open = false
-
   when BACKEND == "vulkan"
   {
     vk_end_pass()
   }
+
+  renderer.pass = {}
+  renderer.pass_open = false
 }
 
-get_color_target :: proc() -> ^Image
+get_color_target :: proc() -> (result: ^Image)
 {
-  image: ^Image
+  if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
 
   when BACKEND == "vulkan"
   {
-    image = vk_get_color_target()
-    image.format = vk_image_format_to_base(image.vk.format)
+    result = vk_get_color_target()
+    result.format = vk_image_format_to_base(result.vk.format)
   }
 
-  return image
+  return result
 }
 
-get_depth_target :: proc() -> ^Image
+get_depth_target :: proc() -> (result: ^Image)
 {
-  image: ^Image
+  if !renderer.initialized do log.panic("[render]: Renderer is not initialized!\n")
 
   when BACKEND == "vulkan"
   {
-    image = vk_get_depth_target()
+    result = vk_get_depth_target()
   }
 
-  return image
+  return result
 }
 
 push_data :: proc(data: rawptr, size: int)

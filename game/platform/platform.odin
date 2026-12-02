@@ -11,6 +11,15 @@ import imgui_sdl "ext:dear_imgui/imgui_impl_sdl3"
 import imgui_vk "ext:dear_imgui/imgui_impl_vulkan"
 import "../basic/mem"
 
+when ODIN_OS == .Linux || ODIN_OS == .Windows
+{
+	RENDER_BACKEND :: "vulkan"
+}
+else when ODIN_OS == .Darwin
+{
+	RENDER_BACKEND :: "metal"
+}
+
 Window :: struct
 {
   handle:       		^sdl.Window,
@@ -36,7 +45,6 @@ Window_Desc :: struct #all_or_none
   width:  	int,
   height: 	int,
   props:  	bit_set[Window_Props],
-  renderer:	enum{Vulkan},
 }
 
 Event :: struct
@@ -114,9 +122,8 @@ create_window :: proc(desc: Window_Desc, arena: ^mem.Arena) -> Window
 
 destroy_window :: proc(window: ^Window)
 {
-	switch window.desc.renderer
+	when RENDER_BACKEND == "vulkan"
 	{
-	case .Vulkan:
 		// imgui_gl.Shutdown()
 		// imgui_sdl.Shutdown()
 		// imgui.DestroyContext()
@@ -168,9 +175,8 @@ window_pump_events :: proc(window: ^Window)
   	result = sdl.PollEvent(&sdl_event)
   	event^ = sdl_translate_event(&sdl_event)
 
-		switch window.desc.renderer
+		when RENDER_BACKEND == "vulkan"
 		{
-		case .Vulkan:
 	  	// imgui_sdl.ProcessEvent(&sdl_event)
 	  	// if window.imio_handle.WantCaptureMouse && event.mouse_btn_kind != .Nil
 	  	// {
@@ -205,15 +211,13 @@ window_pump_events :: proc(window: ^Window)
 
 window_init_imgui :: proc(window: ^Window)
 {
-	switch window.desc.renderer
+	when RENDER_BACKEND == "vulkan"
 	{
-	case .Vulkan:
-		imgui.CreateContext()
-		imgui.StyleColorsDark()
+		// imgui.CreateContext()
+		// imgui.StyleColorsDark()
 		// imgui_sdl.InitForOpenGL(window.handle, window.render_ctx.gl.ctx)
 		// imgui_gl.Init()
-		window.imio_handle = imgui.GetIO()
-
+		// window.imio_handle = imgui.GetIO()
 	}
 }
 
@@ -263,7 +267,9 @@ get_display_bounds :: proc(window: ^Window) -> [4]f32
 	return {f32(rect.x), f32(rect.y), f32(rect.w), f32(rect.h)}
 }
 
-vk_create_surface :: sdl.Vulkan_CreateSurface
+vk_create_surface 	:: sdl.Vulkan_CreateSurface
+vk_destroy_surface 	:: sdl.Vulkan_DestroySurface
+vk_get_proc_address :: sdl.Vulkan_GetVkGetInstanceProcAddr
 
 imgui_begin :: proc()
 {
@@ -277,5 +283,3 @@ imgui_end :: proc()
   imgui.Render()
   // imgui_gl.RenderDrawData(imgui.GetDrawData())
 }
-
-vk_get_proc_address :: sdl.Vulkan_GetVkGetInstanceProcAddr

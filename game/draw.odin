@@ -28,6 +28,12 @@ Sprite_Vertex :: struct
 
 GUI_Vertex :: distinct Sprite_Vertex
 
+Draw_Space :: enum
+{
+  Screen,
+  World,
+}
+
 Draw_State :: struct
 {
   sprite_vertices:   [dynamic; MAX_VERTEX_COUNT]Sprite_Vertex,
@@ -300,13 +306,13 @@ draw_wui_quad :: proc(
 
 // Text //////////////////////////////////////////////////////////////////////////////////
 
-
 draw_text :: proc(
   text:        string,
   pos:         v2f32,
   size:        f32 = 1,
   line_height: f32 = 1,
   color:       v4f32 = {1, 1, 1, 0},
+  space:       Draw_Space = .Screen,
 ){
   cursor: v2f32
   for r in text
@@ -337,55 +343,16 @@ draw_text :: proc(
     p3 := xform * v3f32{1, 1, 1}
     p4 := xform * v3f32{0, 1, 1}
 
-    push_vertex(GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
-    push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
-    push_vertex(GUI_Vertex{p3.xy, {1, 1, 1, 1}, color, br, u32(Texture_Name.Glyph_Atlas)})
-    push_vertex(GUI_Vertex{p4.xy, {1, 1, 1, 1}, color, bl, u32(Texture_Name.Glyph_Atlas)})
-    push_gui_indices()
-  }
-}
-
-draw_world_text :: proc(
-  text:        string,
-  pos:         v2f32,
-  size:        f32 = 1,
-  line_height: f32 = 1,
-  color:       v4f32 = {1, 1, 1, 0},
-  camera:      Camera,
-){
-  cursor: v2f32
-  for r in text
-  {
-    if r == '\n'
+    if space == .World
     {
-      cursor.x = 0
-      cursor.y += 15 * line_height * size
-      continue
+      gm := get_active_game()
+      if gm == nil do break
+
+      p1.xy = world_to_screen(p1.xy, gm.camera)
+      p2.xy = world_to_screen(p2.xy, gm.camera)
+      p3.xy = world_to_screen(p3.xy, gm.camera)
+      p4.xy = world_to_screen(p4.xy, gm.camera)
     }
-
-    glyph := ui.glyph_from_rune(r)
-    tl, tr, br, bl := render.uv_from_rect(f32(res.textures[.Glyph_Atlas].width), 
-                                          f32(res.textures[.Glyph_Atlas].height),
-                                          v2f32(glyph.coord), 
-                                          {f32(glyph.width), f32(glyph.height)})
-
-    offset := pos + {cursor.x + glyph.bearing.x * size, cursor.y - glyph.bearing.y * size}
-    offset.y += 10 * line_height * size
-
-    xform := vmath.translation_3x3f(offset)
-    cursor += glyph.advance * size
-
-    xform *= vmath.scale_3x3f({f32(glyph.width), f32(glyph.height)} * size)
-
-    p1 := xform * v3f32{0, 0, 1}
-    p2 := xform * v3f32{1, 0, 1}
-    p3 := xform * v3f32{1, 1, 1}
-    p4 := xform * v3f32{0, 1, 1}
-
-    p1.xy = world_to_screen(p1.xy, camera)
-    p2.xy = world_to_screen(p2.xy, camera)
-    p3.xy = world_to_screen(p3.xy, camera)
-    p4.xy = world_to_screen(p4.xy, camera)
 
     push_vertex(GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
     push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
@@ -400,6 +367,7 @@ draw_decorated_text :: proc(
   pos:         v2f32,
   size:        f32 = 1,
   line_height: f32 = 1,
+  space:       Draw_Space = .World,
 ){
   cursor: v2f32
 
@@ -435,61 +403,16 @@ draw_decorated_text :: proc(
         p3 := xform * v3f32{1, 1, 1}
         p4 := xform * v3f32{0, 1, 1}
 
-        push_vertex(GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
-        push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
-        push_vertex(GUI_Vertex{p3.xy, {1, 1, 1, 1}, color, br, u32(Texture_Name.Glyph_Atlas)})
-        push_vertex(GUI_Vertex{p4.xy, {1, 1, 1, 1}, color, bl, u32(Texture_Name.Glyph_Atlas)})
-        push_gui_indices()
-      }
-    }
-  }
-}
-
-draw_world_decorated_text :: proc(
-  text:        ui.Decorated_String,
-  pos:         v2f32,
-  size:        f32 = 1,
-  line_height: f32 = 1,
-  camera:      Camera,
-){
-  cursor: v2f32
-
-  for chunk in text.chunks
-  {
-    color := v4f32{chunk.color.r, chunk.color.g, chunk.color.b, 0}
-    {
-      for r in chunk.text
-      {
-        if r == '\n'
+        if space == .World
         {
-          cursor.x = 0
-          cursor.y += 15 * line_height * size
-          continue
+          gm := get_active_game()
+          if gm == nil do break
+
+          p1.xy = world_to_screen(p1.xy, gm.camera)
+          p2.xy = world_to_screen(p2.xy, gm.camera)
+          p3.xy = world_to_screen(p3.xy, gm.camera)
+          p4.xy = world_to_screen(p4.xy, gm.camera)
         }
-
-        glyph := ui.glyph_from_rune(r)
-        tl, tr, br, bl := render.uv_from_rect(f32(res.textures[.Glyph_Atlas].width), 
-                                              f32(res.textures[.Glyph_Atlas].height),
-                                              v2f32(glyph.coord), 
-                                              {f32(glyph.width), f32(glyph.height)})
-
-        offset := pos + {cursor.x + glyph.bearing.x * size, cursor.y - glyph.bearing.y * size}
-        offset.y += 10 * line_height * size
-
-        xform := vmath.translation_3x3f(offset)
-        cursor += glyph.advance * size
-
-        xform *= vmath.scale_3x3f({f32(glyph.width), f32(glyph.height)} * size)
-
-        p1 := xform * v3f32{0, 0, 1}
-        p2 := xform * v3f32{1, 0, 1}
-        p3 := xform * v3f32{1, 1, 1}
-        p4 := xform * v3f32{0, 1, 1}
-
-        p1.xy = world_to_screen(p1.xy, camera)
-        p2.xy = world_to_screen(p2.xy, camera)
-        p3.xy = world_to_screen(p3.xy, camera)
-        p4.xy = world_to_screen(p4.xy, camera)
 
         push_vertex(GUI_Vertex{p1.xy, {1, 1, 1, 1}, color, tl, u32(Texture_Name.Glyph_Atlas)})
         push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
@@ -628,7 +551,7 @@ game_draw :: proc(gm: ^Game)
 // UI ////////////////////////////////////////////////////////////////////////////////////
 
 
-ui_draw :: proc(tree: ^ui.Tree, space: enum{Screen, World}, camera := CAMERA_DEFAULT)
+ui_draw :: proc(tree: ^ui.Tree, space: Draw_Space, camera := CAMERA_DEFAULT)
 {
   scratch := mem.temp_begin(mem.get_scratch())
   defer mem.temp_end(scratch)
@@ -667,56 +590,28 @@ ui_draw :: proc(tree: ^ui.Tree, space: enum{Screen, World}, camera := CAMERA_DEF
       sprite = .UI_Rect
     }
 
-    if space == .Screen
-    {
-      draw_gui_quad(sprite=sprite,
-                    pos=box.rect_pos,
-                    scl=box.rect_dim/16,
-                    color=vmath.concat(box.color.rgb, 0),
-                    tint={1, 1, 1, box.color.a})
+    draw_gui_quad(sprite=sprite,
+                  pos=box.rect_pos,
+                  scl=box.rect_dim/16,
+                  color=vmath.concat(box.color.rgb, 0),
+                  tint={1, 1, 1, box.color.a})
 
-      if box.decorated_text.len != 0
-      {
-        draw_decorated_text(text=box.decorated_text, 
-                            pos=box.rect_pos, 
-                            size=box.text_size, 
-                            line_height=1)
-      }
-      else if box.text != ""
-      {
-        draw_text(text=box.text, 
-                  pos=box.rect_pos, 
-                  size=box.text_size, 
-                  line_height=1,
-                  color=vmath.concat(box.text_color, 0))
-      }
+    if box.decorated_text.len != 0
+    {
+      draw_decorated_text(text=box.decorated_text, 
+                          pos=box.rect_pos, 
+                          size=box.text_size, 
+                          line_height=1,
+                          space=space)
     }
-    else if space == .World
+    else if box.text != ""
     {
-      draw_wui_quad(sprite=sprite,
-                    pos=box.rect_pos,
-                    scl=box.rect_dim/16,
-                    color=vmath.concat(box.color.rgb, 0),
-                    tint={1, 1, 1, box.color.a},
-                    camera=camera)
-
-      if box.decorated_text.len != 0
-      {
-        draw_world_decorated_text(text=box.decorated_text, 
-                                  pos=box.rect_pos, 
-                                  size=box.text_size, 
-                                  line_height=1,
-                                  camera=camera)
-      }
-      else if box.text != ""
-      {
-        draw_world_text(text=box.text, 
-                        pos=box.rect_pos, 
-                        size=box.text_size, 
-                        line_height=1,
-                        color=vmath.concat(box.text_color, 0),
-                        camera=camera)
-      }
+      draw_text(text=box.text, 
+                pos=box.rect_pos, 
+                size=box.text_size, 
+                line_height=1,
+                color=vmath.concat(box.text_color, 0),
+                space=space)
     }
   }
 
