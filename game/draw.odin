@@ -8,8 +8,11 @@ import "render"
 import tt "transform_tree"
 import "ui"
 
-MAX_VERTEX_COUNT :: 40000
-MAX_INDEX_COUNT  :: MAX_VERTEX_COUNT * 1.5
+VERTICES_PER_QUAD :: 4
+QUAD_INDICES      :: [6]u16{0, 1, 3, 1, 2, 3}
+MAX_QUAD_COUNT    :: 10000
+MAX_VERTEX_COUNT  :: MAX_QUAD_COUNT * VERTICES_PER_QUAD
+MAX_INDEX_COUNT   :: MAX_QUAD_COUNT * 6
 
 Vertex :: union
 {
@@ -37,13 +40,10 @@ Draw_Space :: enum
 Draw_State :: struct
 {
   sprite_vertices:   [dynamic; MAX_VERTEX_COUNT]Sprite_Vertex,
-  sprite_indices:    [dynamic; MAX_INDEX_COUNT]u16,
   gui_vertices:      [dynamic; MAX_VERTEX_COUNT]GUI_Vertex,
-  gui_indices:       [dynamic; MAX_INDEX_COUNT]u16,
   sprite_vertex_buf: render.Buffer,
-  sprite_index_buf:  render.Buffer,
   gui_vertex_buf:    render.Buffer,
-  gui_index_buf:     render.Buffer,
+  quad_index_buf:    render.Buffer,
   pipeline:          render.Pipeline,
   push_data:         struct
   {
@@ -60,10 +60,21 @@ init_draw :: proc()
   render.init_renderer(slice.enumerated_array(&res.textures))
 
   draw_st.sprite_vertex_buf = render.create_buffer(.Storage, size_of(draw_st.sprite_vertices))
-  draw_st.sprite_index_buf = render.create_buffer(.Index, cap(draw_st.sprite_indices) * size_of(u16))
-
   draw_st.gui_vertex_buf = render.create_buffer(.Storage, size_of(draw_st.sprite_vertices))
-  draw_st.gui_index_buf = render.create_buffer(.Index, cap(draw_st.sprite_indices) * size_of(u16))
+
+  @(static)
+  quad_indices: [MAX_INDEX_COUNT]u16
+  for quad_idx in 0..<MAX_QUAD_COUNT
+  {
+    first_vertex := u16(quad_idx * VERTICES_PER_QUAD)
+    first_index := quad_idx * len(QUAD_INDICES)
+    for index, idx in QUAD_INDICES
+    {
+      quad_indices[first_index + idx] = first_vertex + index
+    }
+  }
+  draw_st.quad_index_buf = render.create_buffer(.Index, size_of(quad_indices))
+  render.write_buffer(draw_st.quad_index_buf, &quad_indices, size_of(quad_indices), 0)
 
   draw_st.pipeline = render.create_graphics_pipeline({
     vert_shader_src = #load("shaders/out/shader.vert.spv"),
@@ -83,15 +94,10 @@ flush_sprite_vertices :: proc()
                       len(draw_st.sprite_vertices) * size_of(Sprite_Vertex), 
                       0)
 
-  render.write_buffer(draw_st.sprite_index_buf, 
-                      raw_data(draw_st.sprite_indices[:]), 
-                      len(draw_st.sprite_indices) * size_of(u16), 
-                      0)
-
-  render.draw_indexed(len(draw_st.sprite_indices), 1, 0, 0)
+  quad_count := len(draw_st.sprite_vertices) / VERTICES_PER_QUAD
+  render.draw_indexed(uint(quad_count * len(QUAD_INDICES)), 1, 0, 0)
 
   clear(&draw_st.sprite_vertices)
-  clear(&draw_st.sprite_indices)
 }
 
 flush_gui_vertices :: proc()
@@ -101,15 +107,10 @@ flush_gui_vertices :: proc()
                       len(draw_st.gui_vertices) * size_of(GUI_Vertex), 
                       0)
 
-  render.write_buffer(draw_st.gui_index_buf, 
-                      raw_data(draw_st.gui_indices[:]), 
-                      len(draw_st.gui_indices) * size_of(u16), 
-                      0)
-
-  render.draw_indexed(len(draw_st.gui_indices), 1, 0, 0)
+  quad_count := len(draw_st.gui_vertices) / VERTICES_PER_QUAD
+  render.draw_indexed(uint(quad_count * len(QUAD_INDICES)), 1, 0, 0)
 
   clear(&draw_st.gui_vertices)
-  clear(&draw_st.gui_indices)
 }
 
 push_vertex :: proc(vertex: Vertex)
@@ -131,39 +132,6 @@ push_vertex :: proc(vertex: Vertex)
     append(&draw_st.gui_vertices, v)
   }
 }
-
-push_sprite_indices :: proc()
-{
-  @(static)
-  layout: [6]u16 = {
-    0, 1, 3, 
-    1, 2, 3,
-  }
-
-  offset := cast(u16) len(draw_st.sprite_vertices) - 4
-
-  for i in layout
-  {
-    append(&draw_st.sprite_indices, i + offset)
-  }
-}
-
-push_gui_indices :: proc()
-{
-  @(static)
-  layout: [6]u16 = {
-    0, 1, 3, 
-    1, 2, 3,
-  }
-
-  offset := cast(u16) len(draw_st.gui_vertices) - 4
-
-  for i in layout
-  {
-    append(&draw_st.gui_indices, i + offset)
-  }
-}
-
 
 // Sprite /////////////////////////////////////////////////////////////////////////////////////////
 
@@ -189,7 +157,6 @@ draw_texture :: proc(texture: Texture_Name, pos, dim: v2f32)
   push_vertex(Sprite_Vertex{p2.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 0}, u32(texture)})
   push_vertex(Sprite_Vertex{p3.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {1, 1}, u32(texture)})
   push_vertex(Sprite_Vertex{p4.xy, {1, 1, 1, 1}, {0, 0, 0, 0}, {0, 1}, u32(texture)})
-  push_sprite_indices()
 }
 
 draw_sprite :: proc(
@@ -224,7 +191,6 @@ draw_sprite :: proc(
   push_vertex(Sprite_Vertex{p2.xy, tint, color, tr, u32(Texture_Name.Sprite_Atlas)})
   push_vertex(Sprite_Vertex{p3.xy, tint, color, br, u32(Texture_Name.Sprite_Atlas)})
   push_vertex(Sprite_Vertex{p4.xy, tint, color, bl, u32(Texture_Name.Sprite_Atlas)})
-  push_sprite_indices()
 }
 
 draw_gui_quad :: proc(
@@ -259,7 +225,6 @@ draw_gui_quad :: proc(
   push_vertex(GUI_Vertex{p2.xy, tint, color, tr, u32(Texture_Name.Sprite_Atlas)})
   push_vertex(GUI_Vertex{p3.xy, tint, color, br, u32(Texture_Name.Sprite_Atlas)})
   push_vertex(GUI_Vertex{p4.xy, tint, color, bl, u32(Texture_Name.Sprite_Atlas)})
-  push_gui_indices()
 }
 
 draw_wui_quad :: proc(
@@ -300,7 +265,6 @@ draw_wui_quad :: proc(
   push_vertex(GUI_Vertex{p2.xy, tint, color, tr, u32(Texture_Name.Sprite_Atlas)})
   push_vertex(GUI_Vertex{p3.xy, tint, color, br, u32(Texture_Name.Sprite_Atlas)})
   push_vertex(GUI_Vertex{p4.xy, tint, color, bl, u32(Texture_Name.Sprite_Atlas)})
-  push_gui_indices()
 }
 
 
@@ -358,7 +322,6 @@ draw_text :: proc(
     push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
     push_vertex(GUI_Vertex{p3.xy, {1, 1, 1, 1}, color, br, u32(Texture_Name.Glyph_Atlas)})
     push_vertex(GUI_Vertex{p4.xy, {1, 1, 1, 1}, color, bl, u32(Texture_Name.Glyph_Atlas)})
-    push_gui_indices()
   }
 }
 
@@ -418,7 +381,6 @@ draw_decorated_text :: proc(
         push_vertex(GUI_Vertex{p2.xy, {1, 1, 1, 1}, color, tr, u32(Texture_Name.Glyph_Atlas)})
         push_vertex(GUI_Vertex{p3.xy, {1, 1, 1, 1}, color, br, u32(Texture_Name.Glyph_Atlas)})
         push_vertex(GUI_Vertex{p4.xy, {1, 1, 1, 1}, color, bl, u32(Texture_Name.Glyph_Atlas)})
-        push_gui_indices()
       }
     }
   }
@@ -428,7 +390,7 @@ draw_decorated_text :: proc(
 // Game //////////////////////////////////////////////////////////////////////////////////
 
 
-game_draw :: proc(gm: ^Game)
+draw_game :: proc(gm: ^Game)
 {
   set_active_game(gm)
 
@@ -444,7 +406,7 @@ game_draw :: proc(gm: ^Game)
       store_op = .Store,
       clear_color = {0, 0, 0, 1},
     }},
-    index_buf = &draw_st.sprite_index_buf,
+    index_buf = &draw_st.quad_index_buf,
     viewport = user.viewport,
     scissor = {0, 0, window_size.x, window_size.y},
   })
@@ -569,7 +531,7 @@ ui_draw :: proc(tree: ^ui.Tree, space: Draw_Space, camera := CAMERA_DEFAULT)
       load_op = .None,
       store_op = .Store,
     }},
-    index_buf = &draw_st.sprite_index_buf,
+    index_buf = &draw_st.quad_index_buf,
     viewport = {0, 0, window_size.x, window_size.y},
     scissor = {0, 0, window_size.x, window_size.y},
   })

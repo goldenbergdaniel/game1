@@ -214,7 +214,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
 
   ui.begin_tree(&global.wui_tree, {
     background_color = 0,
-    window_size = platform.window_get_size(&user.window), 
+    window_size = platform.window_get_size(&user.window),
     cursor_pos = platform.get_cursor_position(),
     mouse_btn_down = {
       .Left = platform.get_input_state().mouse_btns[.Left],
@@ -349,7 +349,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
       {
         en.props -= {.Highlighted}
       }
-      
+
       if dist > closest_dist
       {
         en.props -= {.Highlighted}
@@ -412,7 +412,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
 
       diff := vmath.normalize(cursor_pos - pivot)
       angle := math.atan2(diff.y, diff.x)
-      
+
       BOUND :: 0.5
 
       if player.flip_h
@@ -587,6 +587,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
     player.vel = {}
   }
 
+  when false
   {
     x := int(tt.local(player).pos.x)
     y := int(tt.local(player).pos.y)
@@ -623,7 +624,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
         entity_set_state(&en, .Flee)
       }
     }
-    
+
     if .Hostile in en.props && en.state != .Flee
     {
       target_en, ok := entity_from_ref(en.target_en)
@@ -656,7 +657,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
         entity_flip_to_target(&en, en.target_pos)
       }
     }
-    
+
     if .Flip_To_Movement in en.props && en.vel != {0, 0}
     {
       en.flip_h = en.vel.x < 0
@@ -798,7 +799,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
         {
           en.target_en = candidate.ref
         }
-      } 
+      }
     }
   }
 
@@ -1036,7 +1037,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
   {
     particle_update(&par, dt)
   }
-  
+
   // if ui.P(ui.text("Kalt"))
   // {
   //   ui.layout_props({.Floating})
@@ -1090,7 +1091,10 @@ interpolate_games :: proc(curr_gm, prev_gm, res_gm: ^Game, alpha: f32)
   curr_tt := &curr_gm.transform_tree
   prev_tt := &prev_gm.transform_tree
 
-  res_gm.camera.pos = vmath.lerp(prev_gm.camera.pos, curr_gm.camera.pos, alpha)
+  if prev_gm.started && prev_gm.active_zone == curr_gm.active_zone
+  {
+    res_gm.camera.pos = vmath.lerp(prev_gm.camera.pos, curr_gm.camera.pos, alpha)
+  }
 
   // - Interpolate entities ---
   for i in 1..<len(res_gm.entities)
@@ -1102,7 +1106,7 @@ interpolate_games :: proc(curr_gm, prev_gm, res_gm: ^Game, alpha: f32)
     {
       lerped_pos := vmath.lerp(tt.global_pos(prev_en, prev_tt), tt.global_pos(curr_en, curr_tt), alpha)
       tt.set_global_pos(res_gm.entities[i], lerped_pos, &res_gm.transform_tree)
-      
+
       lerped_scl := vmath.lerp(tt.global_scl(prev_en, prev_tt), tt.global_scl(curr_en, curr_tt), alpha)
       tt.set_global_scl(res_gm.entities[i], lerped_scl, &res_gm.transform_tree)
 
@@ -1123,7 +1127,7 @@ interpolate_games :: proc(curr_gm, prev_gm, res_gm: ^Game, alpha: f32)
       {
         lerped_pos := vmath.lerp(tt.global_pos(prev_den, prev_tt), tt.global_pos(curr_den, curr_tt), alpha)
         tt.set_global_pos(res_gm.debug_entities[i], lerped_pos, &res_gm.transform_tree)
-        
+
         lerped_scl := vmath.lerp(tt.global_scl(prev_den, prev_tt), tt.global_scl(curr_den, curr_tt), alpha)
         tt.set_global_scl(res_gm.debug_entities[i], lerped_scl, &res_gm.transform_tree)
 
@@ -1263,15 +1267,21 @@ update_debug_gui :: proc(gm: ^Game, dt: f32)
 camera_follow_point :: proc(point: v2f32, bounds: [2]Range(f32))
 {
   gm := get_active_game()
+  viewport_size := VIEWPORT_SIZE
 
-  point := point
-  point -= VIEWPORT_SIZE/2
-
-  bounds := bounds
-  bounds.x.max -= VIEWPORT_WIDTH
-  bounds.y.max -= VIEWPORT_HEIGHT
-
-  gm.camera.pos = range_clamp(point, bounds)
+  for bound, axis in bounds
+  {
+    viewport_span := viewport_size[axis]
+    max_origin := bound.max - viewport_span
+    if max_origin < bound.min
+    {
+      gm.camera.pos[axis] = (bound.min + max_origin) / 2
+    }
+    else
+    {
+      gm.camera.pos[axis] = clamp(point[axis] - viewport_span / 2, bound.min, max_origin)
+    }
+  }
 }
 
 Camera :: struct
@@ -1545,13 +1555,12 @@ Entity_State_Context :: struct
 
 Entity_Layer :: enum i16
 {
-  Blood_Pool = -2,
+  Blood_Pool = -3,
   Corpse,
+  Weapon_Back,
   Base = 0,
   Item,
-  Weapon_Back,
-  Player, 
-  Weapon_Front, 
+  Weapon_Front,
   Projectile,
 }
 
@@ -1724,7 +1733,6 @@ spawn_player :: proc() -> ^Entity
   desc := &res.entities[.Player]
 
   player.name = .Player
-  player.layer = .Player
   player.props += desc.props + {.Interpolate}
   player.movement_speed = res.creatures[.Player].speed
   player.animation.data = desc.animations
@@ -1752,7 +1760,6 @@ spawn_player :: proc() -> ^Entity
       setup_entity(muzzle_flash, false)
 
       muzzle_flash.props += {.Interpolate}
-      muzzle_flash.layer = .Player
       muzzle_flash.flags.render = false
       muzzle_flash.animation.data[.Idle] = .Muzzle_Flash
 
@@ -1771,10 +1778,10 @@ spawn_player :: proc() -> ^Entity
 }
 
 spawn_entity :: proc(
-  name: Entity_Name, 
-  pos: v2f32, 
+  name: Entity_Name,
+  pos: v2f32,
   sprite := Sprite_Name.Nil,
-  deferred := false, 
+  deferred := false,
 ) -> (
   ^Entity,
 ){
@@ -1820,7 +1827,7 @@ spawn_npc :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^Entity
   npc.collider = desc.collider
 
   tt.local(npc).pos = pos
-  
+
   spawn_shadow(npc, .Shadow_1, {0, -0.5})
 
   return npc
@@ -1850,7 +1857,7 @@ spawn_creature :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^Ent
   #partial switch name
   {
   case .Nil:
-  
+
   case .Zombie:
     entity_set_state(creature, .Wander)
     spawn_shadow(creature, .Shadow_1, {0, -0.5})
@@ -2264,13 +2271,13 @@ entity_holster_weapon :: proc(en: ^Entity, holster: bool)
 entity_harvest_blood :: proc(en, blood_pool: ^Entity)
 {
   gm := get_active_game()
-  
+
   if key_down(.Space)
   {
     entity_holster_weapon(en, true)
     entity_play_animation(en, .Harvest_Blood, false)
     entity_set_state(en, .Harvest)
-    
+
     if entity_animation_at_end(en) && en.animation.state == en.animation.next_state
     {
       gm.player_inventory.blood += 5
@@ -2401,7 +2408,7 @@ entity_state_walk :: proc(this: ^Entity, ctx: ^Entity_State_Context)
       }
     }
   }
-  
+
   entity_play_animation(this, anim, looping=true, reverse=(this.speed_mult < 0), speed=abs(this.speed_mult))
 }
 
@@ -2524,7 +2531,7 @@ entity_state_pursue :: proc(en: ^Entity, ctx: ^Entity_State_Context)
   creature_desc := &res.creatures[en.name]
 
   target, ok := entity_from_ref(en.target_en)
-  if !ok 
+  if !ok
   {
     entity_set_state(en, .Wander)
     return

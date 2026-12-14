@@ -171,7 +171,7 @@ main :: proc()
       interpolate_games(&curr_game, &prev_game, &res_game, f32(alpha))
       if res_game.started
       {
-        game_draw(&res_game)
+        draw_game(&res_game)
         ui_draw(&global.wui_tree, .World, res_game.camera)
       }
 

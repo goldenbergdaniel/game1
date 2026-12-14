@@ -205,7 +205,7 @@ write_buffer :: proc(buffer: Buffer, data: rawptr, size, offset: int)
 {
   when BACKEND == "vulkan"
   {
-    mem.copy(buffer.data, rawptr(uintptr(data) + uintptr(offset)), size)
+    mem.copy(rawptr(uintptr(buffer.data) + uintptr(offset)), data, size)
   }
 }
 
