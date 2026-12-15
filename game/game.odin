@@ -95,6 +95,7 @@ Game :: struct
   },
   light_color:        v4f32,
   selected_entity:    Entity_Ref,
+  holding_cross:      bool,
 }
 
 @(private="file")
@@ -188,7 +189,7 @@ game_start :: proc(gm: ^Game)
   spawn_creature(.Zombie, {100, 100})
 
   npc := spawn_npc(.NPC_Generic, {300, 100} * 0.5)
-  npc.target_en = player.ref
+  npc.target = player.ref
   gm.special_entities[.Debug] = npc
 
   spawn_entity(.Stump, {400, 100})
@@ -508,7 +509,7 @@ game_update :: proc(gm: ^Game, dt: f32)
 
     backward, sneaking: bool
 
-    if platform.input_down(res.actions[.Sneak])
+    if input_down(res.actions[.Sneak])
     {
       player.props += {.Sneaking}
       sneaking = true
@@ -519,12 +520,12 @@ game_update :: proc(gm: ^Game, dt: f32)
       sneaking = false
     }
 
-    if platform.input_down(res.actions[.Left]) && !platform.input_down(res.actions[.Right])
+    if input_down(res.actions[.Left]) && !input_down(res.actions[.Right])
     {
       backward = cursor_pos.x > tt.local(player).pos.x
       player.input_dir.x = -1
     }
-    else if platform.input_down(res.actions[.Right]) && !platform.input_down(res.actions[.Left])
+    else if input_down(res.actions[.Right]) && !input_down(res.actions[.Left])
     {
       backward = cursor_pos.x < tt.local(player).pos.x
       player.input_dir.x = 1
@@ -535,11 +536,11 @@ game_update :: proc(gm: ^Game, dt: f32)
       player.input_dir.x = 0
     }
 
-    if platform.input_down(res.actions[.Up]) && !platform.input_down(res.actions[.Down])
+    if input_down(res.actions[.Up]) && !input_down(res.actions[.Down])
     {
       player.input_dir.y = -1
     }
-    else if platform.input_down(res.actions[.Down]) && !platform.input_down(res.actions[.Up])
+    else if input_down(res.actions[.Down]) && !input_down(res.actions[.Up])
     {
       player.input_dir.y = 1
     }
@@ -579,7 +580,7 @@ game_update :: proc(gm: ^Game, dt: f32)
       entity_set_state(player, .Idle)
     }
 
-    player.target_pos = cursor_pos
+    player.target = cursor_pos
     set_audio_listener_pos(tt.global_pos(player))
   }
   else
@@ -625,18 +626,32 @@ game_update :: proc(gm: ^Game, dt: f32)
       }
     }
 
-    if .Hostile in en.props && en.state != .Flee
+    if .Hostile in en.props
     {
-      target_en, ok := entity_from_ref(en.target_en)
-      if !ok do break
+      if en.state != .Flee
+      {
+        target_pos: v2f32
+        switch v in en.target
+        {
+        case v2f32:
+          target_pos = v
+        
+        case Entity_Ref:
+          target_en, ok := entity_from_ref(v)
+          if ok
+          {
+            target_pos = tt.global_pos(target_en)
+          }
+        }
 
-      if vmath.distance(tt.global_pos(en), tt.global_pos(target_en)) < res.creatures[en.name].view_dist
-      {
-        entity_set_state(&en, .Pursue)
-      }
-      else if en.state == .Pursue
-      {
-        entity_set_state(&en, .Wander)
+        if vmath.distance(tt.global_pos(en), target_pos) < res.creatures[en.name].view_dist
+        {
+          entity_set_state(&en, .Pursue)
+        }
+        else if en.state == .Pursue
+        {
+          entity_set_state(&en, .Wander)
+        }
       }
     }
   }
@@ -644,24 +659,35 @@ game_update :: proc(gm: ^Game, dt: f32)
   // - Update state and move ---
   for &en in gm.entities do if en.flags.update
   {
-    en->update_state(&{dt=dt})
+    en.state_ctx.dt = dt
+    en->state_run(&en.state_ctx)
 
     if .Flip_To_Target in en.props
     {
-      if target, exists := entity_from_ref(en.target_en); exists
+      target_pos: v2f32
+
+      switch v in en.target
       {
-        entity_flip_to_target(&en, tt.global_pos(target))
+      case v2f32:
+        target_pos = v
+      
+      case Entity_Ref:
+        target_en, ok := entity_from_ref(v)
+        if ok
+        {
+          target_pos = tt.global_pos(target_en)
+        }
       }
-      else
-      {
-        entity_flip_to_target(&en, en.target_pos)
-      }
+
+      if en.name == .Zombie do println(target_pos)
+
+      entity_flip_to_target(&en, target_pos)
     }
 
-    if .Flip_To_Movement in en.props && en.vel != {0, 0}
-    {
-      en.flip_h = en.vel.x < 0
-    }
+    // if .Flip_To_Movement in en.props && en.vel != {0, 0}
+    // {
+    //   en.flip_h = en.vel.x < 0
+    // }
 
     tt.local(en).pos += en.vel * dt
 
@@ -791,13 +817,13 @@ game_update :: proc(gm: ^Game, dt: f32)
     }
 
     // - Select target ---
-    if .Hostile in en.props && en.target_en.id == 0
+    if .Hostile in en.props && en.target == nil
     {
       for &candidate in gm.entities do if candidate.flags.update
       {
-        if candidate.name == .Player
+        if candidate.name == .Player && en.state != .Flee
         {
-          en.target_en = candidate.ref
+          en.target = candidate.ref
         }
       }
     }
@@ -1362,7 +1388,7 @@ set_active_zone :: proc(zone: Zone_Name, regen := false)
   // TODO(dg): Only touch active entities?
   for &en in gm.entities do if entity_is_valid(en)
   {
-    switch en.flags.zone_change_op
+    switch en.flags.zone_op
     {
     case .Clear:
       free_entity(gm, &en)
@@ -1414,10 +1440,10 @@ Entity :: struct
   children:          [4]Entity_Ref,
   flags:             bit_field u8
   {
-    update:          bool | 1,
-    render:          bool | 1,
-    interpolate:     bool | 1,
-    zone_change_op:  enum{Clear, Persist, Move} | 2,
+    update:      bool | 1,
+    render:      bool | 1,
+    interpolate: bool | 1,
+    zone_op:     enum{Clear, Persist, Move} | 2,
   },
   props:             bit_set[Entity_Prop],
   name:              Entity_Name,
@@ -1449,42 +1475,42 @@ Entity :: struct
   flash_color:       v4f32,
   state:             Entity_State,
   state_data:        Entity_State_Data,
-  update_state:      proc(this: ^Entity, ctx: ^Entity_State_Context),
+  state_ctx:         Entity_State_Context,
+  state_run:         proc(this: ^Entity, ctx: ^Entity_State_Context),
   animation:         struct
   {
-    data:            [Animation_State]Sprite_Or_Animation,
-    state:           Animation_State,
-    next_state:      Animation_State,
-    speed:           f32,
-    duration:        f32,
-    frame_idx:       u16,
-    reverse:         bool,
-    looping:         bool,
+    data:       [Animation_State]Sprite_Or_Animation,
+    state:      Animation_State,
+    next_state: Animation_State,
+    speed:      f32,
+    duration:   f32,
+    frame_idx:  u16,
+    reverse:    bool,
+    looping:    bool,
   },
   distort:           [2]struct
   {
-    saved:           f32,
-    target:          f32,
-    rate:            f32,
-    state:           enum{Hold, Distort, Return},
+    saved:  f32,
+    target: f32,
+    rate:   f32,
+    state:  enum{Hold, Distort, Return},
   },
   fade:              [2]struct
   {
-    saved:           v4f32,
-    target:          v4f32,
-    rate:            f32,
-    state:           enum{Hold, Fade, Return},
-    comps:           bit_set[enum{R, G, B, A}],
+    saved:  v4f32,
+    target: v4f32,
+    rate:   f32,
+    state:  enum{Hold, Fade, Return},
+    comps:  bit_set[enum{R, G, B, A}],
   },
   equipped:          struct
   {
-    weapon_name:     Weapon_Name,
-    muzzle_timer:    Timer,
+    weapon_name:  Weapon_Name,
+    muzzle_timer: Timer,
   },
   shot_point:        tt.Transform,
   loot_table:        Loot_Table_Name,
-  target_en:         Entity_Ref,
-  target_pos:        v2f32,
+  target:            union{v2f32, Entity_Ref},
 }
 
 Entity_Ref :: struct
@@ -1550,7 +1576,9 @@ Entity_State_Data :: struct #raw_union
 
 Entity_State_Context :: struct
 {
-  dt: f32,
+  dt:              f32,
+  flee_speed_mult: Maybe(f32),
+  flee_durr:       Maybe(f32),
 }
 
 Entity_Layer :: enum i16
@@ -1642,7 +1670,7 @@ alloc_entity :: proc(gm: ^Game) -> ^Entity
       en.ref.gen = en.gen
       en.xform = tt.alloc_transform(&gm.transform_tree)
       en.resolve_collision = entity_resolve_collision_stub
-      en.update_state = entity_state_idle
+      en.state_run = entity_state_idle
 
       result = &en
 
@@ -1770,7 +1798,7 @@ spawn_player :: proc() -> ^Entity
     entity_attach_child(player, weapon)
   }
 
-  entity_set_zone_change_op(player, .Move)
+  entity_set_zone_op(player, .Move)
 
   gm.special_entities[.Player] = player
 
@@ -2022,7 +2050,7 @@ entity_animation_last_frame :: proc(en: ^Entity) -> u16
 entity_animation_at_end :: proc(en: ^Entity) -> bool
 {
   return (!en.animation.reverse && en.animation.frame_idx == entity_animation_last_frame(en)) ||
-         (en.animation.reverse && en.animation.frame_idx == 0)
+         ( en.animation.reverse && en.animation.frame_idx == 0)
 }
 
 entity_resolve_collision_stub :: proc(_, _: ^Entity, _: enum{Enter, Stay, Exit}) {}
@@ -2038,10 +2066,16 @@ entity_resolve_collision_player :: proc(this, other: ^Entity, action: enum{Enter
     case .Enter:
 
     case .Stay:
-      entity_harvest_blood(this, other)
+      if key_down(.Space)
+      {
+        entity_harvest_blood(this, other)
+      }
+      else if key_just_up(.Space)
+      {
+        entity_set_state(this, .Idle)
+      }
 
     case .Exit:
-
     }
   }
 }
@@ -2128,6 +2162,8 @@ entity_flip_to_target :: proc(en: ^Entity, target: v2f32)
 
     en.flip_h = false
   }
+
+  if en.name == .Zombie do println(en.flip_h)
 }
 
 entity_xform :: proc(en: ^Entity) -> m3x3f32
@@ -2181,13 +2217,13 @@ entity_collider_update :: proc(en: ^Entity, dt: f32)
   }
 }
 
-entity_move_to_point :: proc(en: ^Entity, p: v2f32, speed: f32, flip := true) -> bool
+entity_move_to_point :: proc(en: ^Entity, p: v2f32, speed: f32) -> bool
 {
   pos := tt.global_pos(en)
   new_pos := move_to_point(pos, p, speed)
   tt.set_global_pos(en, new_pos)
 
-  if flip
+  if .Flip_To_Movement in en.props
   {
     en.flip_h = pos.x > p.x
   }
@@ -2272,26 +2308,19 @@ entity_harvest_blood :: proc(en, blood_pool: ^Entity)
 {
   gm := get_active_game()
 
-  if key_down(.Space)
-  {
-    entity_holster_weapon(en, true)
-    entity_play_animation(en, .Harvest_Blood, false)
-    entity_set_state(en, .Harvest)
+  entity_holster_weapon(en, true)
+  entity_play_animation(en, .Harvest_Blood, false)
+  entity_set_state(en, .Harvest)
 
-    if entity_animation_at_end(en) && en.animation.state == en.animation.next_state
-    {
-      gm.player_inventory.blood += 5
-      kill_entity(blood_pool)
-      entity_set_state(en, .Idle)
-    }
-  }
-  else if key_just_up(.Space)
+  if entity_animation_at_end(en) && en.animation.state == en.animation.next_state
   {
+    gm.player_inventory.blood += 5
+    kill_entity(blood_pool)
     entity_set_state(en, .Idle)
   }
 }
 
-entity_set_zone_change_op :: proc(en: ^Entity, op: type_of(Entity{}.flags.zone_change_op))
+entity_set_zone_op :: proc(en: ^Entity, op: type_of(Entity{}.flags.zone_op))
 {
   scratch := mem.temp_begin(mem.get_scratch())
   defer mem.temp_end(scratch)
@@ -2304,7 +2333,7 @@ entity_set_zone_change_op :: proc(en: ^Entity, op: type_of(Entity{}.flags.zone_c
   for node in dfs_stack
   {
     node := entity_from_ref(node) or_continue
-    node.flags.zone_change_op = op
+    node.flags.zone_op = op
 
     for child in node.children
     {
@@ -2327,14 +2356,14 @@ entity_set_state :: proc(en: ^Entity, st: Entity_State, reset := false)
 
   switch en.state
   {
-  case .Idle:   en.update_state  = entity_state_idle
-  case .Walk:   en.update_state  = entity_state_walk
+  case .Idle:   en.state_run = entity_state_idle
+  case .Walk:   en.state_run = entity_state_walk
   case .Harvest:
-  case .Bob:    en.update_state  = entity_state_bob
+  case .Bob:    en.state_run = entity_state_bob
   case .Expand:
-  case .Wander: en.update_state  = entity_state_wander
-  case .Flee:   en.update_state  = entity_state_flee
-  case .Pursue: en.update_state  = entity_state_pursue
+  case .Wander: en.state_run = entity_state_wander
+  case .Flee:   en.state_run = entity_state_flee
+  case .Pursue: en.state_run = entity_state_pursue
   }
 }
 
@@ -2346,6 +2375,18 @@ entity_state_idle :: proc(this: ^Entity, ctx: ^Entity_State_Context)
   {
     anim: Animation_State
     handedness := res.weapons[gm.weapon.kind].handedness
+
+    if key_down(.Space)
+    {
+      gm.holding_cross = true
+      entity_play_animation(this, .Hold_Cross, true)
+      entity_holster_weapon(this, true)
+    }
+    else
+    {
+      gm.holding_cross = false
+    }
+
     if .Sneaking in this.props
     {
       if !gm.weapon.holstered
@@ -2367,6 +2408,11 @@ entity_state_idle :: proc(this: ^Entity, ctx: ^Entity_State_Context)
       {
         anim = .Idle_Unarmed
       }
+    }
+
+    if gm.holding_cross
+    {
+      anim = .Hold_Cross
     }
 
     entity_play_animation(this, anim, looping=true)
@@ -2483,7 +2529,7 @@ entity_state_flee :: proc(en: ^Entity, ctx: ^Entity_State_Context)
   flee := &en.state_data.flee
   en_pos := tt.global_pos(en)
 
-  FLEE_SPEED_MULT :: 2.5
+  flee_speed_mult := ctx.flee_speed_mult.? or_else 2.5
 
   switch flee.state
   {
@@ -2496,6 +2542,8 @@ entity_state_flee :: proc(en: ^Entity, ctx: ^Entity_State_Context)
       point.y *= -1 if rand.boolean() else 1
       point += en_pos
 
+      en.target = point
+
       if point_in_zone_bounds(point, gm.active_zone) do break
     }
 
@@ -2503,7 +2551,7 @@ entity_state_flee :: proc(en: ^Entity, ctx: ^Entity_State_Context)
     flee.state = .Move
 
   case .Move:
-    speed := creature_desc.speed * FLEE_SPEED_MULT * ctx.dt
+    speed := creature_desc.speed * flee_speed_mult * ctx.dt
     arrived := entity_move_to_point(en, flee.point, speed)
     if arrived
     {
@@ -2530,16 +2578,31 @@ entity_state_pursue :: proc(en: ^Entity, ctx: ^Entity_State_Context)
   gm := get_active_game()
   creature_desc := &res.creatures[en.name]
 
-  target, ok := entity_from_ref(en.target_en)
-  if !ok
+  if en.health <= 3
   {
-    entity_set_state(en, .Wander)
+    en.state_ctx.flee_speed_mult = 5
+    entity_set_state(en, .Flee)
     return
   }
 
-  if vmath.distance(tt.global_pos(en), tt.global_pos(target)) > 5
+  target_pos: v2f32
+  switch v in en.target
   {
-    en.vel = creature_desc.speed * vmath.normalize(tt.global_pos(target) - tt.global_pos(en))
+  case v2f32:
+    target_pos = v
+  
+  case Entity_Ref:
+    target_en, ok := entity_from_ref(v)
+    if ok
+    {
+      target_pos = tt.global_pos(target_en)
+    }
+  }
+
+  if vmath.distance(tt.global_pos(en), target_pos) > 5
+  {
+    // en.vel = creature_desc.speed * vmath.normalize(target_pos - tt.global_pos(en))
+    entity_move_to_point(en, target_pos, creature_desc.speed * ctx.dt)
     entity_play_animation(en, .Walk, true)
   }
   else
@@ -2575,6 +2638,11 @@ entity_state_bob :: proc(this: ^Entity, ctx: ^Entity_State_Context)
       bob.state = .Up
     }
   }
+}
+
+entity_state_hold_cross :: proc(this: ^Entity, ctx: ^Entity_State_Context)
+{
+  
 }
 
 roll_loot_table :: proc(loot_table: Loot_Table_Name) -> Item_Name

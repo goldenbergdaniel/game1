@@ -127,6 +127,12 @@ Sprite_Name :: enum int
   Pastor_Walk_Two_Handed_3,
   Pastor_Walk_Two_Handed_4,
   Pastor_Walk_Two_Handed_5,
+  Pastor_Sneak_Unarmed_1,
+  Pastor_Sneak_Unarmed_2,
+  Pastor_Sneak_Unarmed_3,
+  Pastor_Sneak_Unarmed_4,
+  Pastor_Sneak_Unarmed_5,
+  Pastor_Hold_Cross,
 
   NPC_Generic_Idle_1,
   NPC_Generic_Idle_2,
@@ -268,7 +274,7 @@ Animation_Name :: enum
   Pastor_Walk_Unarmed,
   Pastor_Walk_One_Handed,
   Pastor_Walk_Two_Handed,
-  // Pastor_Sneak_Walk_Unarmed,
+  Pastor_Sneak_Walk_Unarmed,
   // Pastor_Sneak_Walk_One_Handed,
   // Pastor_Sneak_Walk_Two_Handed,
   // Pastor_Harvest_Blood,
@@ -316,6 +322,7 @@ Animation_State :: enum
   Sneak_Walk_One_Handed,
   Sneak_Walk_Two_Handed,
   Harvest_Blood,
+  Hold_Cross,
   Expand,
 }
 
@@ -576,28 +583,6 @@ init_resources :: proc(arena: ^mem.Arena)
     res.sprites[.Blood_Pool_5].pivot = {7.0, 5.0, 0}
     res.sprites[.Blood_Pool_6].pivot = {8.0, 6.0, 0}
 
-    res.sprites[.Pastor_Idle_Unarmed_1    ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Idle_Unarmed_2    ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Idle_One_Handed_1 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Idle_One_Handed_2 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Idle_Two_Handed_1 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Idle_Two_Handed_2 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_Unarmed_1    ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_Unarmed_2    ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Pastor_Walk_Unarmed_3    ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_Unarmed_4    ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_Unarmed_5    ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_One_Handed_1 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_One_Handed_2 ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Pastor_Walk_One_Handed_3 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_One_Handed_4 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_One_Handed_5 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_Two_Handed_1 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_Two_Handed_2 ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Pastor_Walk_Two_Handed_3 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_Two_Handed_4 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Pastor_Walk_Two_Handed_5 ].pivot = {2.5, 13.0, 0}
-
     res.sprites[.Hunter_Idle_Unarmed_1    ].pivot = {2.5, 14.0, 0}
     res.sprites[.Hunter_Idle_Unarmed_2    ].pivot = {2.5, 14.0, 0}
     res.sprites[.Hunter_Idle_One_Handed_1 ].pivot = {2.5, 14.0, 0}
@@ -642,6 +627,34 @@ init_resources :: proc(arena: ^mem.Arena)
     res.sprites[.Hunter_Harvest_Blood_6   ].pivot = {2.5, 12.0, 0}
     res.sprites[.Hunter_Harvest_Blood_7   ].pivot = {2.5, 13.0, 0}
     res.sprites[.Hunter_Harvest_Blood_8   ].pivot = {2.5, 13.0, 0}
+
+    res.sprites[.Pastor_Idle_Unarmed_1    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_Unarmed_2    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_One_Handed_1 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_One_Handed_2 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_Two_Handed_1 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_Two_Handed_2 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_1    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_2    ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_3    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_4    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_5    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_1 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_2 ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_3 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_4 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_5 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_1 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_2 ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_3 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_4 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_5 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Sneak_Unarmed_1   ].pivot = {2.5, 11.0, 0}
+    res.sprites[.Pastor_Sneak_Unarmed_2   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Sneak_Unarmed_3   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Sneak_Unarmed_4   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Sneak_Unarmed_5   ].pivot = {2.5, 11.0, 0}
+    res.sprites[.Pastor_Hold_Cross        ].pivot = {2.5, 13.0, 0}
 
     res.sprites[.NPC_Generic_Idle_1].pivot = {2.5, 13.0, 0}
     res.sprites[.NPC_Generic_Idle_2].pivot = {2.5, 13.0, 0}
@@ -879,15 +892,15 @@ init_resources :: proc(arena: ^mem.Arena)
           {sprite=.Pastor_Walk_Two_Handed_5, duration=0.08},
         },
       },
-      // .Pastor_Sneak_Walk_Unarmed = {
-      //   frames = {
-      //     {sprite=.Pastor_Sneak_Unarmed_2, duration=0.08},
-      //     {sprite=.Pastor_Sneak_Unarmed_3, duration=0.08},
-      //     {sprite=.Pastor_Sneak_Unarmed_4, duration=0.08},
-      //     {sprite=.Pastor_Sneak_Unarmed_5, duration=0.08},
-      //     {sprite=.Pastor_Sneak_Unarmed_1, duration=0.08},
-      //   },
-      // },
+      .Pastor_Sneak_Walk_Unarmed = {
+        frames = {
+          {sprite=.Pastor_Sneak_Unarmed_2, duration=0.08},
+          {sprite=.Pastor_Sneak_Unarmed_3, duration=0.08},
+          {sprite=.Pastor_Sneak_Unarmed_4, duration=0.08},
+          {sprite=.Pastor_Sneak_Unarmed_5, duration=0.08},
+          {sprite=.Pastor_Sneak_Unarmed_1, duration=0.08},
+        },
+      },
       // .Pastor_Sneak_Walk_One_Handed = {
       //   frames = {
       //     {sprite=.Pastor_Sneak_One_Handed_2, duration=0.08},
@@ -1103,10 +1116,10 @@ init_resources :: proc(arena: ^mem.Arena)
           // .Walk_Unarmed = .Hunter_Walk_Unarmed, 
           // .Walk_One_Handed = .Hunter_Walk_One_Handed,
           // .Walk_Two_Handed = .Hunter_Walk_Two_Handed,
-          .Sneak_Idle_Unarmed = .Hunter_Sneak_Unarmed_1,
+          // .Sneak_Idle_Unarmed = .Hunter_Sneak_Unarmed_1,
           .Sneak_Idle_One_Handed = .Hunter_Sneak_One_Handed_1,
           .Sneak_Idle_Two_Handed = .Hunter_Sneak_Two_Handed_1,
-          .Sneak_Walk_Unarmed = .Hunter_Sneak_Walk_Unarmed,
+          // .Sneak_Walk_Unarmed = .Hunter_Sneak_Walk_Unarmed,
           .Sneak_Walk_One_Handed = .Hunter_Sneak_Walk_One_Handed,
           .Sneak_Walk_Two_Handed = .Hunter_Sneak_Walk_Two_Handed,
           .Harvest_Blood = .Hunter_Harvest_Blood,
@@ -1117,6 +1130,9 @@ init_resources :: proc(arena: ^mem.Arena)
           .Walk_Unarmed = .Pastor_Walk_Unarmed, 
           .Walk_One_Handed = .Pastor_Walk_One_Handed,
           .Walk_Two_Handed = .Pastor_Walk_Two_Handed,
+          .Sneak_Idle_Unarmed = .Pastor_Sneak_Unarmed_1,
+          .Sneak_Walk_Unarmed = .Pastor_Sneak_Walk_Unarmed,
+          .Hold_Cross = .Pastor_Hold_Cross,
         },
         hit_collider = Circle{
           radius = 4,
@@ -1168,7 +1184,7 @@ init_resources :: proc(arena: ^mem.Arena)
 
       .Deer = {
         kind = .Creature,
-        props = {.Flee_Noise},
+        props = {.Flee_Noise, .Flip_To_Movement},
         animations = #partial {
           .Idle = .Deer_Idle,
           .Walk = .Deer_Walk,
@@ -1180,7 +1196,7 @@ init_resources :: proc(arena: ^mem.Arena)
       },
       .Rabbit = {
         kind = .Creature,
-        props = {.Flee_Noise},
+        props = {.Flee_Noise, .Flip_To_Movement},
         animations = #partial {
           .Idle = .Rabbit_Idle,
           .Walk = .Rabbit_Walk,
@@ -1192,7 +1208,7 @@ init_resources :: proc(arena: ^mem.Arena)
       },
       .Squirrel = {
         kind = .Creature,
-        props = {.Flee_Noise},
+        props = {.Flee_Noise, .Flip_To_Movement},
         animations = #partial {
           .Idle = .Squirrel_Idle,
           .Walk = .Squirrel_Walk,
@@ -1204,7 +1220,7 @@ init_resources :: proc(arena: ^mem.Arena)
       },
       .Duck = {
         kind = .Creature,
-        props = {.Flee_Noise},
+        props = {.Flee_Noise, .Flip_To_Movement},
         animations = #partial {
           .Idle = .Duck_Male_Idle,
         },
@@ -1215,7 +1231,7 @@ init_resources :: proc(arena: ^mem.Arena)
       },
       .Zombie = {
         kind = .Creature,
-        props = {.Hostile, .Flip_To_Movement, .Flip_To_Target},
+        props = {.Hostile, .Flip_To_Movement},
         animations = #partial {
           .Idle = .Zombie_Idle,
           .Walk = .Zombie_Walk,
@@ -1305,6 +1321,7 @@ init_resources :: proc(arena: ^mem.Arena)
         corpse = .Zombie_Corpse,
         blood_pool = .Blood_Pool_L,
         wander_range = {50, 100},
+        flee_range = {100, 300},
         noise_threshold = 30,
         reaction_time = 0.2,
         health = 10,
