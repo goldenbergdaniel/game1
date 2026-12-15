@@ -185,7 +185,7 @@ game_start :: proc(gm: ^Game)
   spawn_creature(.Squirrel, {50, 50})
   spawn_creature(.Squirrel, {230, 190})
   spawn_creature(.Deer, {170, 180})
-  // spawn_creature(.Zombie, {100, 100})
+  spawn_creature(.Zombie, {100, 100})
 
   npc := spawn_npc(.NPC_Generic, {300, 100} * 0.5)
   npc.target_en = player.ref
@@ -201,7 +201,7 @@ game_start :: proc(gm: ^Game)
 
 game_quit :: proc(gm: ^Game) {}
 
-game_tick :: proc(gm: ^Game, dt: f32)
+game_update :: proc(gm: ^Game, dt: f32)
 {
   set_active_game(gm)
 
@@ -332,7 +332,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
       prev_selected_entity := gm.selected_entity
 
       dist := vmath.distance_2f32(tt.global_pos(player), en_pos)
-      if dist < SELECTION_DIST && shape_overlap(cursor_pos, en.collider)
+      if dist < SELECTION_DIST && shape_overlap(cursor_pos, en.hit_collider)
       {
         if dist < closest_dist
         {
@@ -686,7 +686,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
 
   // - Collision detection (:collision, :collide) ---
   {
-    for &en in gm.entities do if en.flags.update && en.collider != nil
+    for &en in gm.entities do if en.flags.update && en.hit_collider != nil
     {
       entity_collider_update(&en, dt)
     }
@@ -716,16 +716,16 @@ game_tick :: proc(gm: ^Game, dt: f32)
       col.stale = true
     }
 
-    for &en_a in gm.entities do if en_a.flags.update && en_a.collider != nil
+    for &en_a in gm.entities do if en_a.flags.update && en_a.hit_collider != nil
     {
       // - Entity collision ---
-      for &en_b in gm.entities do if en_b.flags.update && en_b.collider != nil
+      for &en_b in gm.entities do if en_b.flags.update && en_b.hit_collider != nil
       {
         if entity_is_same(en_a, en_b) do continue
 
         if en_b.collision_layer in collision_matrix[en_a.collision_layer]
         {
-          if shape_overlap(en_a.collider, en_b.collider)
+          if shape_overlap(en_a.hit_collider, en_b.hit_collider)
           {
             col_idx, col_in_cache := lookup_cache(en_a.ref, en_b.ref)
             if !col_in_cache
@@ -752,7 +752,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
       }
 
       // - Cursor collision ---
-      if circle, ok := en_a.collider.(Circle); ok
+      if circle, ok := en_a.hit_collider.(Circle); ok
       {
         if point_circle_overlap(cursor_pos, circle)
         {
@@ -1032,11 +1032,7 @@ game_tick :: proc(gm: ^Game, dt: f32)
     }
   }
 
-  // - Update particles ---
-  for &par in gm.particles do if .Active in par.props
-  {
-    particle_update(&par, dt)
-  }
+  update_particles(dt)
 
   // if ui.P(ui.text("Kalt"))
   // {
@@ -1356,6 +1352,8 @@ set_active_zone :: proc(zone: Zone_Name, regen := false)
   curr_zone := gm.active_zone
   gm.active_zone = zone
 
+  clear_particles()
+
   if player != nil
   {
     tt.set_global_pos(player, {30, 30})
@@ -1384,6 +1382,7 @@ set_active_zone :: proc(zone: Zone_Name, regen := false)
     {
     case .Wilderness:
       generate_wilderness()
+
     case .Shop:
       generate_shop()
     }
@@ -1437,7 +1436,8 @@ Entity :: struct
   tint:              v4f32,
   color:             v4f32,
   sprite:            Sprite_Name,
-  collider:          Shape,
+  hit_collider:      Shape,
+  melee_collider:    Shape,
   collision_layer:   Collision_Layer,
   layer:             Entity_Layer,
   resolve_collision: proc(this, other: ^Entity, action: enum{Enter, Stay, Exit}),
@@ -1737,7 +1737,7 @@ spawn_player :: proc() -> ^Entity
   player.movement_speed = res.creatures[.Player].speed
   player.animation.data = desc.animations
   player.collision_layer = .Player
-  player.collider = desc.collider
+  player.hit_collider = desc.hit_collider
   player.resolve_collision = entity_resolve_collision_player
 
   entity_play_animation(player, .Idle_Unarmed, looping=true)
@@ -1793,7 +1793,7 @@ spawn_entity :: proc(
   en.name = name
   en.props = res.entities[name].props
   en.animation.data = res.entities[name].animations
-  en.collider = res.entities[name].collider
+  en.hit_collider = res.entities[name].hit_collider
   en.loot_table = res.entities[name].loot_table
 
   if sprite != .Nil
@@ -1824,7 +1824,7 @@ spawn_npc :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^Entity
   npc.collision_layer = .Enemy
   npc.health = res.creatures[name].health
   npc.animation.data = desc.animations
-  npc.collider = desc.collider
+  npc.hit_collider = desc.hit_collider
 
   tt.local(npc).pos = pos
 
@@ -1850,7 +1850,7 @@ spawn_creature :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^Ent
   creature.resolve_collision = entity_resolve_collision_creature
   creature.health = res.creatures[name].health
   creature.animation.data = desc.animations
-  creature.collider = desc.collider
+  creature.hit_collider = desc.hit_collider
 
   tt.local(creature).pos = pos
 
@@ -1892,7 +1892,7 @@ spawn_projectile :: proc(name: Entity_Name, pos: v2f32, deferred := false) -> ^E
   projectile.animation.data[.Idle] = .Bullet
   projectile.collision_layer = .Player_Projectile
   projectile.resolve_collision = entity_resolve_collision_projectile
-  projectile.collider = res.entities[name].collider
+  projectile.hit_collider = res.entities[name].hit_collider
 
   tt.local(projectile).pos = pos
 
@@ -1915,7 +1915,7 @@ spawn_item :: proc(name: Item_Name, pos: v2f32, deferred := false) -> ^Entity
   item.collision_layer = .Item
   item.animation.data = desc.animations
   item.resolve_collision = entity_resolve_collision_item
-  item.collider = res.entities[.Item].collider
+  item.hit_collider = res.entities[.Item].hit_collider
 
   tt.local(item).pos = pos
 
@@ -2148,20 +2148,20 @@ entity_xform :: proc(en: ^Entity) -> m3x3f32
 
 entity_collider_update :: proc(en: ^Entity, dt: f32)
 {
-  switch &collider in en.collider
+  switch &collider in en.hit_collider
   {
   case v2f32:
-    collider = tt.global_pos(en) + res.entities[en.name].collider.(v2f32)
+    collider = tt.global_pos(en) + res.entities[en.name].hit_collider.(v2f32)
     debug_circle(collider, 1)
 
   case Circle:
-    collider.origin = tt.global_pos(en) + res.entities[en.name].collider.(Circle).origin
+    collider.origin = tt.global_pos(en) + res.entities[en.name].hit_collider.(Circle).origin
     debug_circle(collider.origin, collider.radius)
 
   case Polygon:
     for i in 0..<len(collider.vertices)
     {
-      col_desc := res.entities[en.name].collider.(Polygon)
+      col_desc := res.entities[en.name].hit_collider.(Polygon)
       v := entity_xform(en) * vmath.concat(col_desc.vertices[i], 1)
       collider.vertices[i] = v.xy
     }
@@ -2671,11 +2671,23 @@ generate_wilderness :: proc()
 
   mem.zero(&gm.tiles[0], size_of(gm.tiles))
 
-  for _ in 0..<8
+  grass_kinds := [?]Entity_Name{.Grass_1, .Grass_2, .Grass_3}
+  grasses: [dynamic; len(grass_kinds)]Entity_Name
+  for grass in grass_kinds
   {
-    @(static)
-    grasses := [?]Entity_Name{.Grass}
-    generate_clump(grasses[:], 16, 32)
+    sprite := res.entities[grass].animations[.Idle].(Sprite_Name)
+    if res.sprites[sprite].size.x > 0
+    {
+      append(&grasses, grass)
+    }
+  }
+
+  if len(grasses) > 0
+  {
+    for _ in 0..<8
+    {
+      generate_clump(grasses[:], 16, 32)
+    }
   }
 
   for _ in 0..<4
@@ -2688,7 +2700,7 @@ generate_wilderness :: proc()
   for _ in 0..<4
   {
     @(static)
-    flowers := [?]Entity_Name{.Chamomile, .Sunflower}
+    flowers := [?]Entity_Name{.Chamomile, .Sunflower, .Tulip}
     generate_clump(flowers[:], 8, 16)
   }
 
@@ -2725,9 +2737,11 @@ generate_shop :: proc()
     switch roll
     {
     case 1:
-      sprite = .Tile_Plank_2
+      sprite = .Tile_Floor_1
+    case 2:
+      sprite = .Tile_Floor_3
     case:
-      sprite = .Tile_Plank_1
+      sprite = .Tile_Floor_2
     }
 
     gm.tiles[tile_idx].sprite = sprite
@@ -2736,6 +2750,8 @@ generate_shop :: proc()
     rotations := [?]f16{0}
     gm.tiles[tile_idx].rot = rotations[rand.range_i32({0, len(rotations)-1})]
   }
+
+  spawn_creature(.Zombie, {20, 20})
 
   pause_sound_group(.Ambience)
   reset_sound_group(.Ambience)

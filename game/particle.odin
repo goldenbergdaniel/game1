@@ -81,27 +81,42 @@ spawn_particles :: proc(kind: Particle_Name, pos: v2f32)
   }
 }
 
-particle_update :: proc(par: ^Particle, dt: f32)
+clear_particles :: proc()
 {
-  desc := &res.particles[par.name]
+  gm := get_active_game()
 
-  par.vel += desc.vel_dt * dt
-
-  par.pos += par.vel * dt
-
-  par.rot += desc.rot_dt * dt
-
-  par.scl += desc.scl_dt * dt
-  par.scl.x = max(par.scl.x, 0)
-  par.scl.y = max(par.scl.y, 0)
-
-  if timer_timeout(&par.kill_timer)
+  for &par in gm.particles
   {
-    par.props -= {.Active}
+    par.props -= {.Active, .Render}
+  }
+}
+
+update_particles :: proc(dt: f32)
+{
+  gm := get_active_game()
+
+  for &par in gm.particles do if .Active in par.props
+  {
+    desc := &res.particles[par.name]
+
+    par.vel += desc.vel_dt * dt
+    par.pos += par.vel * dt
+
+    par.rot += desc.rot_dt * dt
+
+    par.scl += desc.scl_dt * dt
+    par.scl.x = max(par.scl.x, 0)
+    par.scl.y = max(par.scl.y, 0)
+
+    if timer_timeout(&par.kill_timer)
+    {
+      par.props -= {.Active}
+    }
+
+    if par.props & {.Active, .Persist} == nil
+    {
+      par.props -= {.Render}
+    }
   }
 
-  if par.props & {.Active, .Persist} == nil
-  {
-    par.props -= {.Render}
-  }
 }

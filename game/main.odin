@@ -12,8 +12,8 @@ import "platform"
 import "render"
 import "ui"
 
-VIEWPORT_WIDTH  :: 240.0
-VIEWPORT_HEIGHT :: 135.0
+VIEWPORT_WIDTH  :: 192.0 // 240
+VIEWPORT_HEIGHT :: 108.0 // 135
 VIEWPORT_SIZE   :: v2f32{VIEWPORT_WIDTH, VIEWPORT_HEIGHT}
 TIME_STEP       :: 1.0 / 60
 
@@ -149,7 +149,7 @@ main :: proc()
       for tick_idx in 0..<num_ticks
       {
         game_copy(&prev_game, &curr_game)
-        game_tick(&curr_game, TIME_STEP * curr_game.t_mult)
+        game_update(&curr_game, TIME_STEP * curr_game.t_mult)
 
         curr_game.t += TIME_STEP * curr_game.t_mult
       }

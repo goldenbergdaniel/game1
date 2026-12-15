@@ -75,7 +75,7 @@ circle_polygon_overlap :: proc(circle: Circle, polygon: Polygon) -> bool
   for i in 0..<len(polygon.vertices)
   {
     j := (i + 1) % len(polygon.vertices)
-    vi, vj := polygon.vertices[i], polygon.vertices[i]
+    vi, vj := polygon.vertices[i], polygon.vertices[j]
 
     edge := vj - vi
     proj := vmath.dot(circle.origin - vi, edge) / vmath.magnitude_squared(edge)

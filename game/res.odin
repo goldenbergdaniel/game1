@@ -61,50 +61,72 @@ Sprite_Name :: enum int
   Shadow_2,
   Shadow_3,
 
-  Player_Idle_Unarmed_1,
-  Player_Idle_Unarmed_2,
-  Player_Idle_One_Handed_1,
-  Player_Idle_One_Handed_2,
-  Player_Idle_Two_Handed_1,
-  Player_Idle_Two_Handed_2,
-  Player_Walk_Unarmed_1,
-  Player_Walk_Unarmed_2,
-  Player_Walk_Unarmed_3,
-  Player_Walk_Unarmed_4,
-  Player_Walk_Unarmed_5,
-  Player_Walk_One_Handed_1,
-  Player_Walk_One_Handed_2,
-  Player_Walk_One_Handed_3,
-  Player_Walk_One_Handed_4,
-  Player_Walk_One_Handed_5,
-  Player_Walk_Two_Handed_1,
-  Player_Walk_Two_Handed_2,
-  Player_Walk_Two_Handed_3,
-  Player_Walk_Two_Handed_4,
-  Player_Walk_Two_Handed_5,
-  Player_Sneak_Unarmed_1,
-  Player_Sneak_Unarmed_2,
-  Player_Sneak_Unarmed_3,
-  Player_Sneak_Unarmed_4,
-  Player_Sneak_Unarmed_5,
-  Player_Sneak_One_Handed_1,
-  Player_Sneak_One_Handed_2,
-  Player_Sneak_One_Handed_3,
-  Player_Sneak_One_Handed_4,
-  Player_Sneak_One_Handed_5,
-  Player_Sneak_Two_Handed_1,
-  Player_Sneak_Two_Handed_2,
-  Player_Sneak_Two_Handed_3,
-  Player_Sneak_Two_Handed_4,
-  Player_Sneak_Two_Handed_5,
-  Player_Harvest_Blood_1,
-  Player_Harvest_Blood_2,
-  Player_Harvest_Blood_3,
-  Player_Harvest_Blood_4,
-  Player_Harvest_Blood_5,
-  Player_Harvest_Blood_6,
-  Player_Harvest_Blood_7,
-  Player_Harvest_Blood_8,
+  Hunter_Idle_Unarmed_1,
+  Hunter_Idle_Unarmed_2,
+  Hunter_Idle_One_Handed_1,
+  Hunter_Idle_One_Handed_2,
+  Hunter_Idle_Two_Handed_1,
+  Hunter_Idle_Two_Handed_2,
+  Hunter_Walk_Unarmed_1,
+  Hunter_Walk_Unarmed_2,
+  Hunter_Walk_Unarmed_3,
+  Hunter_Walk_Unarmed_4,
+  Hunter_Walk_Unarmed_5,
+  Hunter_Walk_One_Handed_1,
+  Hunter_Walk_One_Handed_2,
+  Hunter_Walk_One_Handed_3,
+  Hunter_Walk_One_Handed_4,
+  Hunter_Walk_One_Handed_5,
+  Hunter_Walk_Two_Handed_1,
+  Hunter_Walk_Two_Handed_2,
+  Hunter_Walk_Two_Handed_3,
+  Hunter_Walk_Two_Handed_4,
+  Hunter_Walk_Two_Handed_5,
+  Hunter_Sneak_Unarmed_1,
+  Hunter_Sneak_Unarmed_2,
+  Hunter_Sneak_Unarmed_3,
+  Hunter_Sneak_Unarmed_4,
+  Hunter_Sneak_Unarmed_5,
+  Hunter_Sneak_One_Handed_1,
+  Hunter_Sneak_One_Handed_2,
+  Hunter_Sneak_One_Handed_3,
+  Hunter_Sneak_One_Handed_4,
+  Hunter_Sneak_One_Handed_5,
+  Hunter_Sneak_Two_Handed_1,
+  Hunter_Sneak_Two_Handed_2,
+  Hunter_Sneak_Two_Handed_3,
+  Hunter_Sneak_Two_Handed_4,
+  Hunter_Sneak_Two_Handed_5,
+  Hunter_Harvest_Blood_1,
+  Hunter_Harvest_Blood_2,
+  Hunter_Harvest_Blood_3,
+  Hunter_Harvest_Blood_4,
+  Hunter_Harvest_Blood_5,
+  Hunter_Harvest_Blood_6,
+  Hunter_Harvest_Blood_7,
+  Hunter_Harvest_Blood_8,
+
+  Pastor_Idle_Unarmed_1,
+  Pastor_Idle_Unarmed_2,
+  Pastor_Idle_One_Handed_1,
+  Pastor_Idle_One_Handed_2,
+  Pastor_Idle_Two_Handed_1,
+  Pastor_Idle_Two_Handed_2,
+  Pastor_Walk_Unarmed_1,
+  Pastor_Walk_Unarmed_2,
+  Pastor_Walk_Unarmed_3,
+  Pastor_Walk_Unarmed_4,
+  Pastor_Walk_Unarmed_5,
+  Pastor_Walk_One_Handed_1,
+  Pastor_Walk_One_Handed_2,
+  Pastor_Walk_One_Handed_3,
+  Pastor_Walk_One_Handed_4,
+  Pastor_Walk_One_Handed_5,
+  Pastor_Walk_Two_Handed_1,
+  Pastor_Walk_Two_Handed_2,
+  Pastor_Walk_Two_Handed_3,
+  Pastor_Walk_Two_Handed_4,
+  Pastor_Walk_Two_Handed_5,
 
   NPC_Generic_Idle_1,
   NPC_Generic_Idle_2,
@@ -180,9 +202,12 @@ Sprite_Name :: enum int
   Blood_Pool_5,
   Blood_Pool_6,
 
-  Grass,
+  Grass_1,
+  Grass_2,
+  Grass_3,
   Chamomile,
   Sunflower,
+  Tulip,
   Lavender,
   Brown_Mushroom,
   Red_Mushroom,
@@ -217,22 +242,36 @@ Sprite_Name :: enum int
   Tile_Wall,
   Tile_Plank_1,
   Tile_Plank_2,
+  Tile_Floor_1,
+  Tile_Floor_2,
+  Tile_Floor_3,
 }
 
 Animation_Name :: enum
 {
   Nil,
 
-  Player_Idle_Unarmed,
-  Player_Idle_One_Handed,
-  Player_Idle_Two_Handed,
-  Player_Walk_Unarmed,
-  Player_Walk_One_Handed,
-  Player_Walk_Two_Handed,
-  Player_Sneak_Walk_Unarmed,
-  Player_Sneak_Walk_One_Handed,
-  Player_Sneak_Walk_Two_Handed,
-  Player_Harvest_Blood,
+  Hunter_Idle_Unarmed,
+  Hunter_Idle_One_Handed,
+  Hunter_Idle_Two_Handed,
+  Hunter_Walk_Unarmed,
+  Hunter_Walk_One_Handed,
+  Hunter_Walk_Two_Handed,
+  Hunter_Sneak_Walk_Unarmed,
+  Hunter_Sneak_Walk_One_Handed,
+  Hunter_Sneak_Walk_Two_Handed,
+  Hunter_Harvest_Blood,
+
+  Pastor_Idle_Unarmed,
+  Pastor_Idle_One_Handed,
+  Pastor_Idle_Two_Handed,
+  Pastor_Walk_Unarmed,
+  Pastor_Walk_One_Handed,
+  Pastor_Walk_Two_Handed,
+  // Pastor_Sneak_Walk_Unarmed,
+  // Pastor_Sneak_Walk_One_Handed,
+  // Pastor_Sneak_Walk_Two_Handed,
+  // Pastor_Harvest_Blood,
 
   NPC_Generic_Idle,
 
@@ -322,9 +361,12 @@ Entity_Name :: enum
   Squirrel,
   Duck,
 
-  Grass,
+  Grass_1,
+  Grass_2,
+  Grass_3,
   Chamomile,
   Sunflower,
+  Tulip,
   Lavender,
   Brown_Mushroom,
   Red_Mushroom,
@@ -339,6 +381,7 @@ Item_Name :: enum
   Squirrel_Tail,
   Chamomile,
   Sunflower,
+  Tulip,
   Lavender,
   Brown_Mushroom,
   Red_Mushroom,
@@ -359,6 +402,7 @@ Loot_Table_Name :: enum
   Squirrel,
   Chamomile,
   Sunflower,
+  Tulip,
   Lavender,
   Brown_Mushroom,
   Red_Mushroom,
@@ -403,13 +447,14 @@ Particle_Desc :: struct
 
 Entity_Desc :: struct
 {
-  animations: [Animation_State]Sprite_Or_Animation,
-  props:      bit_set[Entity_Prop],
-  kind:       Entity_Kind,
-  color:      v4f32,
-  tint:       v4f32,
-  collider:   Shape,
-  loot_table: Loot_Table_Name,
+  animations:     [Animation_State]Sprite_Or_Animation,
+  props:          bit_set[Entity_Prop],
+  kind:           Entity_Kind,
+  color:          v4f32,
+  tint:           v4f32,
+  hit_collider:   Shape,
+  melee_collider: Shape,
+  loot_table:     Loot_Table_Name,
 }
 
 Creature_Desc :: struct
@@ -531,50 +576,72 @@ init_resources :: proc(arena: ^mem.Arena)
     res.sprites[.Blood_Pool_5].pivot = {7.0, 5.0, 0}
     res.sprites[.Blood_Pool_6].pivot = {8.0, 6.0, 0}
 
-    res.sprites[.Player_Idle_Unarmed_1    ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Idle_Unarmed_2    ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Idle_One_Handed_1 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Idle_One_Handed_2 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_Unarmed_1    ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Idle_Two_Handed_1 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Idle_Two_Handed_2 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_Unarmed_2    ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Walk_Unarmed_3    ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_Unarmed_4    ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_Unarmed_5    ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_One_Handed_1 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_One_Handed_2 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Walk_One_Handed_3 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_One_Handed_4 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_One_Handed_5 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_Two_Handed_1 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_Two_Handed_2 ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Walk_Two_Handed_3 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_Two_Handed_4 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Walk_Two_Handed_5 ].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Sneak_Unarmed_1   ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Player_Sneak_Unarmed_2   ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Sneak_Unarmed_3   ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Sneak_Unarmed_4   ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Sneak_Unarmed_5   ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Player_Sneak_One_Handed_1].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Sneak_One_Handed_2].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Sneak_One_Handed_3].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Sneak_One_Handed_4].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Sneak_One_Handed_5].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Sneak_Two_Handed_1].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Sneak_Two_Handed_2].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Sneak_Two_Handed_3].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Sneak_Two_Handed_4].pivot = {2.5, 14.0, 0}
-    res.sprites[.Player_Sneak_Two_Handed_5].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Harvest_Blood_1   ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Harvest_Blood_2   ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Player_Harvest_Blood_3   ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Player_Harvest_Blood_4   ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Player_Harvest_Blood_5   ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Player_Harvest_Blood_6   ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Player_Harvest_Blood_7   ].pivot = {2.5, 13.0, 0}
-    res.sprites[.Player_Harvest_Blood_8   ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_Unarmed_1    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_Unarmed_2    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_One_Handed_1 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_One_Handed_2 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_Two_Handed_1 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Idle_Two_Handed_2 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_1    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_2    ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_3    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_4    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Unarmed_5    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_1 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_2 ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_3 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_4 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_One_Handed_5 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_1 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_2 ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_3 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_4 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Pastor_Walk_Two_Handed_5 ].pivot = {2.5, 13.0, 0}
+
+    res.sprites[.Hunter_Idle_Unarmed_1    ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Idle_Unarmed_2    ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Idle_One_Handed_1 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Idle_One_Handed_2 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Idle_Two_Handed_1 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Idle_Two_Handed_2 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_Unarmed_1    ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_Unarmed_2    ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Walk_Unarmed_3    ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_Unarmed_4    ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_Unarmed_5    ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_One_Handed_1 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_One_Handed_2 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Walk_One_Handed_3 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_One_Handed_4 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_One_Handed_5 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_Two_Handed_1 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_Two_Handed_2 ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Walk_Two_Handed_3 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_Two_Handed_4 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Walk_Two_Handed_5 ].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Sneak_Unarmed_1   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Sneak_Unarmed_2   ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_Unarmed_3   ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_Unarmed_4   ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_Unarmed_5   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_1].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_2].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_3].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_4].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_5].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_1].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_2].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_3].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_4].pivot = {2.5, 14.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_5].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Harvest_Blood_1   ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Harvest_Blood_2   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Harvest_Blood_3   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Harvest_Blood_4   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Harvest_Blood_5   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Harvest_Blood_6   ].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Harvest_Blood_7   ].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Harvest_Blood_8   ].pivot = {2.5, 13.0, 0}
 
     res.sprites[.NPC_Generic_Idle_1].pivot = {2.5, 13.0, 0}
     res.sprites[.NPC_Generic_Idle_2].pivot = {2.5, 13.0, 0}
@@ -666,8 +733,8 @@ init_resources :: proc(arena: ^mem.Arena)
       },
       .Shop = {
         name = "The Shop",
-        width = 28 * TILE_SIZE,
-        height = 14 * TILE_SIZE,
+        width = 16 * TILE_SIZE,
+        height = 8 * TILE_SIZE,
       },
     }
 
@@ -682,90 +749,175 @@ init_resources :: proc(arena: ^mem.Arena)
     res.animations = {
       .Nil = {},
 
-      .Player_Idle_Unarmed = {
+      .Hunter_Idle_Unarmed = {
         frames = {
-          {sprite=.Player_Idle_Unarmed_1, duration=4.0},
-          {sprite=.Player_Idle_Unarmed_2, duration=0.1},
+          {sprite=.Hunter_Idle_Unarmed_1, duration=4.0},
+          {sprite=.Hunter_Idle_Unarmed_2, duration=0.1},
         },
       },
-      .Player_Idle_One_Handed = {
+      .Hunter_Idle_One_Handed = {
         frames = {
-          {sprite=.Player_Idle_One_Handed_1, duration=4.0},
-          {sprite=.Player_Idle_One_Handed_2, duration=0.1},
+          {sprite=.Hunter_Idle_One_Handed_1, duration=4.0},
+          {sprite=.Hunter_Idle_One_Handed_2, duration=0.1},
         },
       },
-      .Player_Idle_Two_Handed = {
+      .Hunter_Idle_Two_Handed = {
         frames = {
-          {sprite=.Player_Idle_Two_Handed_1, duration=4.0},
-          {sprite=.Player_Idle_Two_Handed_2, duration=0.1},
+          {sprite=.Hunter_Idle_Two_Handed_1, duration=4.0},
+          {sprite=.Hunter_Idle_Two_Handed_2, duration=0.1},
         },
       },
-      .Player_Walk_Unarmed = {
+      .Hunter_Walk_Unarmed = {
         frames = {
-          {sprite=.Player_Walk_Unarmed_1, duration=0.08},
-          {sprite=.Player_Walk_Unarmed_2, duration=0.08},
-          {sprite=.Player_Walk_Unarmed_3, duration=0.08},
-          {sprite=.Player_Walk_Unarmed_4, duration=0.08},
-          {sprite=.Player_Walk_Unarmed_5, duration=0.08},
+          {sprite=.Hunter_Walk_Unarmed_1, duration=0.08},
+          {sprite=.Hunter_Walk_Unarmed_2, duration=0.08},
+          {sprite=.Hunter_Walk_Unarmed_3, duration=0.08},
+          {sprite=.Hunter_Walk_Unarmed_4, duration=0.08},
+          {sprite=.Hunter_Walk_Unarmed_5, duration=0.08},
         },
       },
-      .Player_Walk_One_Handed = {
+      .Hunter_Walk_One_Handed = {
         frames = {
-          {sprite=.Player_Walk_One_Handed_1, duration=0.08},
-          {sprite=.Player_Walk_One_Handed_2, duration=0.08},
-          {sprite=.Player_Walk_One_Handed_3, duration=0.08},
-          {sprite=.Player_Walk_One_Handed_4, duration=0.08},
-          {sprite=.Player_Walk_One_Handed_5, duration=0.08},
+          {sprite=.Hunter_Walk_One_Handed_1, duration=0.08},
+          {sprite=.Hunter_Walk_One_Handed_2, duration=0.08},
+          {sprite=.Hunter_Walk_One_Handed_3, duration=0.08},
+          {sprite=.Hunter_Walk_One_Handed_4, duration=0.08},
+          {sprite=.Hunter_Walk_One_Handed_5, duration=0.08},
         },
       },
-      .Player_Walk_Two_Handed = {
+      .Hunter_Walk_Two_Handed = {
         frames = {
-          {sprite=.Player_Walk_Two_Handed_1, duration=0.08},
-          {sprite=.Player_Walk_Two_Handed_2, duration=0.08},
-          {sprite=.Player_Walk_Two_Handed_3, duration=0.08},
-          {sprite=.Player_Walk_Two_Handed_4, duration=0.08},
-          {sprite=.Player_Walk_Two_Handed_5, duration=0.08},
+          {sprite=.Hunter_Walk_Two_Handed_1, duration=0.08},
+          {sprite=.Hunter_Walk_Two_Handed_2, duration=0.08},
+          {sprite=.Hunter_Walk_Two_Handed_3, duration=0.08},
+          {sprite=.Hunter_Walk_Two_Handed_4, duration=0.08},
+          {sprite=.Hunter_Walk_Two_Handed_5, duration=0.08},
         },
       },
-      .Player_Sneak_Walk_Unarmed = {
+      .Hunter_Sneak_Walk_Unarmed = {
         frames = {
-          {sprite=.Player_Sneak_Unarmed_2, duration=0.08},
-          {sprite=.Player_Sneak_Unarmed_3, duration=0.08},
-          {sprite=.Player_Sneak_Unarmed_4, duration=0.08},
-          {sprite=.Player_Sneak_Unarmed_5, duration=0.08},
-          {sprite=.Player_Sneak_Unarmed_1, duration=0.08},
+          {sprite=.Hunter_Sneak_Unarmed_2, duration=0.08},
+          {sprite=.Hunter_Sneak_Unarmed_3, duration=0.08},
+          {sprite=.Hunter_Sneak_Unarmed_4, duration=0.08},
+          {sprite=.Hunter_Sneak_Unarmed_5, duration=0.08},
+          {sprite=.Hunter_Sneak_Unarmed_1, duration=0.08},
         },
       },
-      .Player_Sneak_Walk_One_Handed = {
+      .Hunter_Sneak_Walk_One_Handed = {
         frames = {
-          {sprite=.Player_Sneak_One_Handed_2, duration=0.08},
-          {sprite=.Player_Sneak_One_Handed_3, duration=0.08},
-          {sprite=.Player_Sneak_One_Handed_4, duration=0.08},
-          {sprite=.Player_Sneak_One_Handed_5, duration=0.08},
-          {sprite=.Player_Sneak_One_Handed_1, duration=0.08},
+          {sprite=.Hunter_Sneak_One_Handed_2, duration=0.08},
+          {sprite=.Hunter_Sneak_One_Handed_3, duration=0.08},
+          {sprite=.Hunter_Sneak_One_Handed_4, duration=0.08},
+          {sprite=.Hunter_Sneak_One_Handed_5, duration=0.08},
+          {sprite=.Hunter_Sneak_One_Handed_1, duration=0.08},
         },
       },
-      .Player_Sneak_Walk_Two_Handed = {
+      .Hunter_Sneak_Walk_Two_Handed = {
         frames = {
-          {sprite=.Player_Sneak_Two_Handed_2, duration=0.08},
-          {sprite=.Player_Sneak_Two_Handed_3, duration=0.08},
-          {sprite=.Player_Sneak_Two_Handed_4, duration=0.08},
-          {sprite=.Player_Sneak_Two_Handed_5, duration=0.08},
-          {sprite=.Player_Sneak_Two_Handed_1, duration=0.08},
+          {sprite=.Hunter_Sneak_Two_Handed_2, duration=0.08},
+          {sprite=.Hunter_Sneak_Two_Handed_3, duration=0.08},
+          {sprite=.Hunter_Sneak_Two_Handed_4, duration=0.08},
+          {sprite=.Hunter_Sneak_Two_Handed_5, duration=0.08},
+          {sprite=.Hunter_Sneak_Two_Handed_1, duration=0.08},
         },
       },
-      .Player_Harvest_Blood = {
+      .Hunter_Harvest_Blood = {
         frames = {
-          {sprite=.Player_Harvest_Blood_1, duration=0.3},
-          {sprite=.Player_Harvest_Blood_2, duration=0.3},
-          {sprite=.Player_Harvest_Blood_3, duration=0.3},
-          {sprite=.Player_Harvest_Blood_4, duration=0.3},
-          {sprite=.Player_Harvest_Blood_5, duration=0.3},
-          {sprite=.Player_Harvest_Blood_6, duration=0.3},
-          {sprite=.Player_Harvest_Blood_7, duration=0.3},
-          {sprite=.Player_Harvest_Blood_8, duration=0.3},
+          {sprite=.Hunter_Harvest_Blood_1, duration=0.3},
+          {sprite=.Hunter_Harvest_Blood_2, duration=0.3},
+          {sprite=.Hunter_Harvest_Blood_3, duration=0.3},
+          {sprite=.Hunter_Harvest_Blood_4, duration=0.3},
+          {sprite=.Hunter_Harvest_Blood_5, duration=0.3},
+          {sprite=.Hunter_Harvest_Blood_6, duration=0.3},
+          {sprite=.Hunter_Harvest_Blood_7, duration=0.3},
+          {sprite=.Hunter_Harvest_Blood_8, duration=0.3},
         },
       },
+
+      .Pastor_Idle_Unarmed = {
+        frames = {
+          {sprite=.Pastor_Idle_Unarmed_1, duration=4.0},
+          {sprite=.Pastor_Idle_Unarmed_2, duration=0.1},
+        },
+      },
+      .Pastor_Idle_One_Handed = {
+        frames = {
+          {sprite=.Pastor_Idle_One_Handed_1, duration=4.0},
+          {sprite=.Pastor_Idle_One_Handed_2, duration=0.1},
+        },
+      },
+      .Pastor_Idle_Two_Handed = {
+        frames = {
+          {sprite=.Pastor_Idle_Two_Handed_1, duration=4.0},
+          {sprite=.Pastor_Idle_Two_Handed_2, duration=0.1},
+        },
+      },
+      .Pastor_Walk_Unarmed = {
+        frames = {
+          {sprite=.Pastor_Walk_Unarmed_1, duration=0.08},
+          {sprite=.Pastor_Walk_Unarmed_2, duration=0.08},
+          {sprite=.Pastor_Walk_Unarmed_3, duration=0.08},
+          {sprite=.Pastor_Walk_Unarmed_4, duration=0.08},
+          {sprite=.Pastor_Walk_Unarmed_5, duration=0.08},
+        },
+      },
+      .Pastor_Walk_One_Handed = {
+        frames = {
+          {sprite=.Pastor_Walk_One_Handed_1, duration=0.08},
+          {sprite=.Pastor_Walk_One_Handed_2, duration=0.08},
+          {sprite=.Pastor_Walk_One_Handed_3, duration=0.08},
+          {sprite=.Pastor_Walk_One_Handed_4, duration=0.08},
+          {sprite=.Pastor_Walk_One_Handed_5, duration=0.08},
+        },
+      },
+      .Pastor_Walk_Two_Handed = {
+        frames = {
+          {sprite=.Pastor_Walk_Two_Handed_1, duration=0.08},
+          {sprite=.Pastor_Walk_Two_Handed_2, duration=0.08},
+          {sprite=.Pastor_Walk_Two_Handed_3, duration=0.08},
+          {sprite=.Pastor_Walk_Two_Handed_4, duration=0.08},
+          {sprite=.Pastor_Walk_Two_Handed_5, duration=0.08},
+        },
+      },
+      // .Pastor_Sneak_Walk_Unarmed = {
+      //   frames = {
+      //     {sprite=.Pastor_Sneak_Unarmed_2, duration=0.08},
+      //     {sprite=.Pastor_Sneak_Unarmed_3, duration=0.08},
+      //     {sprite=.Pastor_Sneak_Unarmed_4, duration=0.08},
+      //     {sprite=.Pastor_Sneak_Unarmed_5, duration=0.08},
+      //     {sprite=.Pastor_Sneak_Unarmed_1, duration=0.08},
+      //   },
+      // },
+      // .Pastor_Sneak_Walk_One_Handed = {
+      //   frames = {
+      //     {sprite=.Pastor_Sneak_One_Handed_2, duration=0.08},
+      //     {sprite=.Pastor_Sneak_One_Handed_3, duration=0.08},
+      //     {sprite=.Pastor_Sneak_One_Handed_4, duration=0.08},
+      //     {sprite=.Pastor_Sneak_One_Handed_5, duration=0.08},
+      //     {sprite=.Pastor_Sneak_One_Handed_1, duration=0.08},
+      //   },
+      // },
+      // .Pastor_Sneak_Walk_Two_Handed = {
+      //   frames = {
+      //     {sprite=.Pastor_Sneak_Two_Handed_2, duration=0.08},
+      //     {sprite=.Pastor_Sneak_Two_Handed_3, duration=0.08},
+      //     {sprite=.Pastor_Sneak_Two_Handed_4, duration=0.08},
+      //     {sprite=.Pastor_Sneak_Two_Handed_5, duration=0.08},
+      //     {sprite=.Pastor_Sneak_Two_Handed_1, duration=0.08},
+      //   },
+      // },
+      // .Pastor_Harvest_Blood = {
+      //   frames = {
+      //     {sprite=.Pastor_Harvest_Blood_1, duration=0.3},
+      //     {sprite=.Pastor_Harvest_Blood_2, duration=0.3},
+      //     {sprite=.Pastor_Harvest_Blood_3, duration=0.3},
+      //     {sprite=.Pastor_Harvest_Blood_4, duration=0.3},
+      //     {sprite=.Pastor_Harvest_Blood_5, duration=0.3},
+      //     {sprite=.Pastor_Harvest_Blood_6, duration=0.3},
+      //     {sprite=.Pastor_Harvest_Blood_7, duration=0.3},
+      //     {sprite=.Pastor_Harvest_Blood_8, duration=0.3},
+      //   },
+      // },
 
       .NPC_Generic_Idle = {
         frames = {
@@ -945,35 +1097,42 @@ init_resources :: proc(arena: ^mem.Arena)
       .Player = {
         props = {.Flip_To_Target},
         animations = #partial {
-          .Idle_Unarmed = .Player_Idle_Unarmed,
-          .Idle_One_Handed = .Player_Idle_One_Handed,
-          .Idle_Two_Handed = .Player_Idle_Two_Handed,
-          .Walk_Unarmed = .Player_Walk_Unarmed, 
-          .Walk_One_Handed = .Player_Walk_One_Handed,
-          .Walk_Two_Handed = .Player_Walk_Two_Handed,
-          .Sneak_Idle_Unarmed = .Player_Sneak_Unarmed_1,
-          .Sneak_Idle_One_Handed = .Player_Sneak_One_Handed_1,
-          .Sneak_Idle_Two_Handed = .Player_Sneak_Two_Handed_1,
-          .Sneak_Walk_Unarmed = .Player_Sneak_Walk_Unarmed,
-          .Sneak_Walk_One_Handed = .Player_Sneak_Walk_One_Handed,
-          .Sneak_Walk_Two_Handed = .Player_Sneak_Walk_Two_Handed,
-          .Harvest_Blood = .Player_Harvest_Blood,
+          // .Idle_Unarmed = .Hunter_Idle_Unarmed,
+          // .Idle_One_Handed = .Hunter_Idle_One_Handed,
+          // .Idle_Two_Handed = .Hunter_Idle_Two_Handed,
+          // .Walk_Unarmed = .Hunter_Walk_Unarmed, 
+          // .Walk_One_Handed = .Hunter_Walk_One_Handed,
+          // .Walk_Two_Handed = .Hunter_Walk_Two_Handed,
+          .Sneak_Idle_Unarmed = .Hunter_Sneak_Unarmed_1,
+          .Sneak_Idle_One_Handed = .Hunter_Sneak_One_Handed_1,
+          .Sneak_Idle_Two_Handed = .Hunter_Sneak_Two_Handed_1,
+          .Sneak_Walk_Unarmed = .Hunter_Sneak_Walk_Unarmed,
+          .Sneak_Walk_One_Handed = .Hunter_Sneak_Walk_One_Handed,
+          .Sneak_Walk_Two_Handed = .Hunter_Sneak_Walk_Two_Handed,
+          .Harvest_Blood = .Hunter_Harvest_Blood,
+
+          .Idle_Unarmed = .Pastor_Idle_Unarmed,
+          .Idle_One_Handed = .Pastor_Idle_One_Handed,
+          .Idle_Two_Handed = .Pastor_Idle_Two_Handed,
+          .Walk_Unarmed = .Pastor_Walk_Unarmed, 
+          .Walk_One_Handed = .Pastor_Walk_One_Handed,
+          .Walk_Two_Handed = .Pastor_Walk_Two_Handed,
         },
-        collider = Circle{
+        hit_collider = Circle{
           radius = 4,
         },
       },
 
       .Item = {
-        collider = Circle{
+        hit_collider = Circle{
           radius = 3,
         },
       },
 
       .Bullet = {
         kind = .Projectile, 
-        collider = Circle{
-          radius = 3,
+        hit_collider = Circle{
+          radius = 2,
         },
       },
 
@@ -982,7 +1141,7 @@ init_resources :: proc(arena: ^mem.Arena)
           .Idle = .Blood_Pool_1,
           .Expand = .Blood_Pool_Expand_M,
         },
-        collider = Circle{
+        hit_collider = Circle{
           radius = 5,
         },
       },
@@ -992,7 +1151,7 @@ init_resources :: proc(arena: ^mem.Arena)
           .Idle = .Blood_Pool_1,
           .Expand = .Blood_Pool_Expand_L,
         },
-        collider = Circle{
+        hit_collider = Circle{
           radius = 7,
         },
       },
@@ -1002,12 +1161,8 @@ init_resources :: proc(arena: ^mem.Arena)
         animations = #partial {
           .Idle = .NPC_Generic_Idle,
         },
-        // collider = Circle{
-        //   origin = {0, -6},
-        //   radius = 6,
-        // },
-        collider = Polygon{
-          vertices = {{4, 2}, {12, 2}, {12, 16}, {4, 16}}, 
+        hit_collider = Polygon{
+          vertices = {{5, 2}, {11, 2}, {11, 16}, {5, 16}}, 
         },
       },
 
@@ -1018,7 +1173,7 @@ init_resources :: proc(arena: ^mem.Arena)
           .Idle = .Deer_Idle,
           .Walk = .Deer_Walk,
         },
-        collider = Circle{
+        hit_collider = Circle{
           origin = {0, -5},
           radius = 6,
         },
@@ -1030,7 +1185,7 @@ init_resources :: proc(arena: ^mem.Arena)
           .Idle = .Rabbit_Idle,
           .Walk = .Rabbit_Walk,
         },
-        collider = Circle{
+        hit_collider = Circle{
           origin = {0, -2},
           radius = 4,
         },
@@ -1042,7 +1197,7 @@ init_resources :: proc(arena: ^mem.Arena)
           .Idle = .Squirrel_Idle,
           .Walk = .Squirrel_Walk,
         },
-        collider = Circle{
+        hit_collider = Circle{
           origin = {0, -2},
           radius = 4,
         },
@@ -1053,7 +1208,7 @@ init_resources :: proc(arena: ^mem.Arena)
         animations = #partial {
           .Idle = .Duck_Male_Idle,
         },
-        collider = Circle{
+        hit_collider = Circle{
           origin = {0, -2},
           radius = 4,
         },
@@ -1065,19 +1220,27 @@ init_resources :: proc(arena: ^mem.Arena)
           .Idle = .Zombie_Idle,
           .Walk = .Zombie_Walk,
         },
-        collider = Circle{
-          origin = {0, -5},
-          radius = 6,
+        hit_collider = Polygon{
+          vertices = {{1, 2}, {9, 2}, {9, 16}, {1, 16}}, 
+        },
+        melee_collider = Circle{
+          
         },
       },
 
-      .Grass = {
-        animations = #partial {.Idle = .Grass},
+      .Grass_1 = {
+        animations = #partial {.Idle = .Grass_1},
+      },
+      .Grass_2 = {
+        animations = #partial {.Idle = .Grass_2},
+      },
+      .Grass_3 = {
+        animations = #partial {.Idle = .Grass_3},
       },
       .Lavender = {
         props = {.Selectable, .Collectable},
         animations = #partial {.Idle = .Lavender},
-        collider = Circle{
+        hit_collider = Circle{
           radius = 4,
         },
         loot_table = .Lavender,
@@ -1085,7 +1248,7 @@ init_resources :: proc(arena: ^mem.Arena)
       .Chamomile = {
         animations = #partial {.Idle = .Chamomile},
         props = {.Selectable, .Collectable},
-        collider = Circle{
+        hit_collider = Circle{
           radius = 3,
         },
         loot_table = .Chamomile,
@@ -1093,15 +1256,23 @@ init_resources :: proc(arena: ^mem.Arena)
       .Sunflower = {
         animations = #partial {.Idle = .Sunflower},
         props = {.Selectable, .Collectable},
-        collider = Circle{
+        hit_collider = Circle{
           radius = 3,
         },
         loot_table = .Sunflower,
       },
+      .Tulip = {
+        animations = #partial {.Idle = .Tulip},
+        props = {.Selectable, .Collectable},
+        hit_collider = Circle{
+          radius = 3,
+        },
+        loot_table = .Tulip,
+      },
       .Brown_Mushroom = {
         animations = #partial {.Idle = .Brown_Mushroom},
         props = {.Selectable, .Collectable},
-        collider = Circle{
+        hit_collider = Circle{
           radius = 3,
         },
         loot_table = .Brown_Mushroom,
@@ -1109,14 +1280,14 @@ init_resources :: proc(arena: ^mem.Arena)
       .Red_Mushroom = {
         animations = #partial {.Idle = .Red_Mushroom},
         props = {.Selectable, .Collectable},
-        collider = Circle{
+        hit_collider = Circle{
           radius = 3,
         },
         loot_table = .Red_Mushroom,
       },
       .Stump = {
         animations = #partial {.Idle = .Stump},
-        collider = Circle{
+        hit_collider = Circle{
           radius = 4,
         },
       },
@@ -1254,6 +1425,13 @@ init_resources :: proc(arena: ^mem.Arena)
         },
         value = 1,
       },
+      .Tulip = {
+        name = "Tulip",
+        animations = #partial {
+          .Idle = .Tulip,
+        },
+        value = 1,
+      },
       .Lavender = {
         name = "Lavender",
         animations = #partial {
@@ -1298,6 +1476,9 @@ init_resources :: proc(arena: ^mem.Arena)
       },
       .Sunflower = {
         {item = .Sunflower, rate = 1.0},
+      },
+      .Tulip = {
+        {item = .Tulip, rate = 1.0},
       },
       .Lavender = {
         {item = .Lavender, rate = 1.0},
