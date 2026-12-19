@@ -3,10 +3,6 @@ package game
 import "core:math"
 import "core:log"
 import "core:os"
-import "core:strings"
-import "core:time"
-import "core:reflect"
-import imgui "ext:dear_imgui"
 import "basic/mem"
 import "basic/rand"
 import "basic/vmath"
@@ -18,7 +14,6 @@ import "ui"
 
 // Global //////////////////////////////////////////////////////////////////////////////////
 
-MAP_SIZE :: 768
 
 SELECTION_DIST :: 300.0 // 30.0
 
@@ -171,7 +166,7 @@ game_start :: proc(gm: ^Game)
   global.debug.silence_noise = false
 
   gm.t_mult = 1
-  gm.camera.scl = {1, 1}
+  gm.camera.zoom = 1
   // gm.light_color = {1.0, 1.0, 1.0, 1.0}
   gm.light_color = {0.9, 0.7, 0.7, 1.0}
 
@@ -186,7 +181,7 @@ game_start :: proc(gm: ^Game)
   spawn_creature(.Squirrel, {50, 50})
   spawn_creature(.Squirrel, {230, 190})
   spawn_creature(.Deer, {170, 180})
-  spawn_creature(.Zombie, {100, 100})
+  // spawn_creature(.Zombie, {100, 100})
 
   npc := spawn_npc(.NPC_Generic, {300, 100} * 0.5)
   npc.target = player.ref
@@ -196,6 +191,9 @@ game_start :: proc(gm: ^Game)
   spawn_entity(.Stump, {100, 400})
 
   // play_sound(.Minecraft, volume=global.audio.music_volume)
+
+  spawn_entity(.Tree_Orange, {60, 56})
+  spawn_entity(.Tree_Green, {82, 63})
 
   set_active_game(nil)
 }
@@ -628,6 +626,18 @@ game_update :: proc(gm: ^Game, dt: f32)
 
     if .Hostile in en.props
     {
+      // - Select target ---
+      if .Hostile in en.props && en.state == .Wander
+      {
+        for &candidate in gm.entities do if candidate.flags.update
+        {
+          if candidate.name == .Player && en.state != .Flee
+          {
+            en.target = candidate.ref
+          }
+        }
+      }
+
       if en.state != .Flee
       {
         target_pos: v2f32
@@ -648,9 +658,16 @@ game_update :: proc(gm: ^Game, dt: f32)
         {
           entity_set_state(&en, .Pursue)
         }
-        else if en.state == .Pursue
+        else if en.state != .Flee
         {
           entity_set_state(&en, .Wander)
+        }
+
+        if en.health <= 3
+        {
+          en.state_ctx.flee_speed_mult = 5
+          entity_set_state(&en, .Flee)
+          return
         }
       }
     }
@@ -679,8 +696,6 @@ game_update :: proc(gm: ^Game, dt: f32)
         }
       }
 
-      if en.name == .Zombie do println(target_pos)
-
       entity_flip_to_target(&en, target_pos)
     }
 
@@ -703,11 +718,9 @@ game_update :: proc(gm: ^Game, dt: f32)
   // - Camera follow player ---
   {
     bounds: [2]Range(f32)
-    bounds.x.min = -ZONE_MARGIN_SIZE
-    bounds.x.max = f32(res.zones[gm.active_zone].width) + ZONE_MARGIN_SIZE
-    bounds.y.min = -ZONE_MARGIN_SIZE
-    bounds.y.max = f32(res.zones[gm.active_zone].height) + ZONE_MARGIN_SIZE
-    camera_follow_point(tt.global_pos(player), bounds)
+    bounds.x.max = f32(res.zones[gm.active_zone].width)
+    bounds.y.max = f32(res.zones[gm.active_zone].height)
+    camera_lookat_point(&gm.camera, tt.global_pos(player), bounds)
   }
 
   // - Collision detection (:collision, :collide) ---
@@ -813,18 +826,6 @@ game_update :: proc(gm: ^Game, dt: f32)
       if timer_timeout(&en.death_timer)
       {
         kill_entity(&en)
-      }
-    }
-
-    // - Select target ---
-    if .Hostile in en.props && en.target == nil
-    {
-      for &candidate in gm.entities do if candidate.flags.update
-      {
-        if candidate.name == .Player && en.state != .Flee
-        {
-          en.target = candidate.ref
-        }
       }
     }
   }
@@ -1145,7 +1146,7 @@ interpolate_games :: proc(curr_gm, prev_gm, res_gm: ^Game, alpha: f32)
       curr_den := &curr_gm.debug_entities[i]
       prev_den := &prev_gm.debug_entities[i]
 
-      if entity_is_same(curr_den^, prev_den^) && curr_den.flags.interpolate
+      if debug_entity_is_same(curr_den^, prev_den^) && curr_den.flags.interpolate
       {
         lerped_pos := vmath.lerp(tt.global_pos(prev_den, prev_tt), tt.global_pos(curr_den, curr_tt), alpha)
         tt.set_global_pos(res_gm.debug_entities[i], lerped_pos, &res_gm.transform_tree)
@@ -1174,146 +1175,13 @@ interpolate_games :: proc(curr_gm, prev_gm, res_gm: ^Game, alpha: f32)
   }
 }
 
-update_debug_gui :: proc(gm: ^Game, dt: f32)
-{
-  set_active_game(gm)
-
-  if true
-  {
-    imgui.Begin("General")
-
-    cursor_pos := platform.get_cursor_position()
-    player := gm.special_entities[.Player]
-    player_pos := tt.global_pos(player)
-
-    imgui.Text("Time elapsed: %.f s", gm.t)
-    imgui.Text("Time delta: %.4f s", dt)
-
-    imgui.PushID("Time multiplier")
-    imgui.PushItemWidth(85)
-    imgui.Text("Time multiplier:"); imgui.SameLine()
-    imgui.InputFloat("", &gm.t_mult, 0.1, format="%.2f")
-    gm.t_mult = clamp(gm.t_mult, 0, 3)
-    imgui.PopItemWidth()
-    imgui.PopID()
-
-    imgui.Spacing()
-
-    world_pos := screen_to_world(cursor_pos, gm.camera)
-    imgui.Text("Cursor (Screen): (%.f, %.f)", cursor_pos.x, cursor_pos.y)
-    imgui.Text("Cursor (World): (%.f, %.f)", world_pos.x, world_pos.y)
-    imgui.Text("Zone: %s", res.zones[gm.active_zone].name)
-    imgui.Text("Coordinates: (%.f, %.f)", player_pos.x, player_pos.y)
-
-    imgui.Spacing()
-    diff := time.tick_diff(update_start_tick, update_end_tick)
-    update_durr_ms := time.duration_milliseconds(diff)
-    imgui.Text("Update: %.3f ms", update_durr_ms)
-    diff = time.tick_diff(render_start_tick, render_end_tick)
-    render_durr_ms := time.duration_milliseconds(diff)
-    imgui.Text("Render: %.3f ms", render_durr_ms)
-    total_durr_ms := update_durr_ms + render_durr_ms
-    imgui.Text(" Total: %.3f ms", total_durr_ms)
-    imgui.Text("   FPS: %.f", 1.0/(total_durr_ms/1000))
-    imgui.Spacing()
-
-    imgui.PushID("Music volume")
-    imgui.PushItemWidth(85)
-    imgui.Text("Music volume:"); imgui.SameLine()
-    imgui.InputFloat("", &global.audio.music_volume, 0.1, format="%.2f")
-    global.audio.music_volume = clamp(global.audio.music_volume, 0, 10)
-    imgui.PopItemWidth()
-    imgui.PopID()
-
-    imgui.Spacing()
-
-    imgui.Checkbox("Show debug", &global.debug.enabled)
-    imgui.Checkbox("Silence noise", &global.debug.silence_noise)
-    if imgui.Button("Spawn deer")
-    {
-      if gm.entities_cnt < len(gm.entities)
-      {
-        spawn_creature(.Deer, tt.global_pos(player), deferred=true)
-      }
-    }
-
-    imgui.End()
-  }
-
-  if true
-  {
-    imgui.Begin("Entity Inspector")
-
-    en := entity_from_ref(global.debug.target_entity)
-
-    imgui.Text("Ref:   [idx=%u, gen=%u]", en.ref.id, en.ref.gen)
-
-    imgui.PushID("Pos")
-    imgui.Text("Pos:  "); imgui.SameLine()
-    imgui.InputFloat2("", &tt.local(en).pos)
-    imgui.PopID()
-
-    imgui.PushID("Rot")
-    imgui.Text("Rot:  "); imgui.SameLine()
-    imgui.InputFloat("", &tt.local(en).rot)
-    imgui.PopID()
-
-    imgui.PushID("Scale")
-    imgui.Text("Scale:"); imgui.SameLine()
-    imgui.InputFloat2("", &tt.local(en).scale)
-    imgui.PopID()
-
-    imgui.PushID("Vel")
-    imgui.Text("Vel:  "); imgui.SameLine()
-    imgui.InputFloat2("", &en.vel)
-    imgui.PopID()
-
-    imgui.PushID("Speed")
-    imgui.Text("Speed:"); imgui.SameLine()
-    imgui.InputFloat("", &en.movement_speed)
-    imgui.PopID()
-
-    imgui.PushID("State")
-    imgui.Text("State: "); imgui.SameLine()
-    text := strings.clone_to_cstring(reflect.enum_string(en.state))
-    imgui.Text(text)
-    delete(text)
-    imgui.PopID()
-
-    imgui.End()
-  }
-
-  set_active_game(nil)
-}
-
-camera_follow_point :: proc(point: v2f32, bounds: [2]Range(f32))
-{
-  gm := get_active_game()
-  viewport_size := VIEWPORT_SIZE
-
-  for bound, axis in bounds
-  {
-    viewport_span := viewport_size[axis]
-    max_origin := bound.max - viewport_span
-    if max_origin < bound.min
-    {
-      gm.camera.pos[axis] = (bound.min + max_origin) / 2
-    }
-    else
-    {
-      gm.camera.pos[axis] = clamp(point[axis] - viewport_span / 2, bound.min, max_origin)
-    }
-  }
-}
-
 Camera :: struct
 {
-  pos: v2f32,
-  scl: v2f32,
-  rot: f32,
+  pos:  v2f32,
+  zoom: f32,
 }
 
-CAMERA_DEFAULT :: Camera{{0, 0}, {1, 1}, 0}
+CAMERA_DEFAULT :: Camera{{0, 0}, 0}
 
 @(require_results)
 camera_rect :: proc(cam: Camera, margin: f32) -> Rect
@@ -1321,18 +1189,41 @@ camera_rect :: proc(cam: Camera, margin: f32) -> Rect
   return Rect{cam.pos - margin, user.viewport.zw + margin}
 }
 
-@(require_results)
-screen_to_world :: proc(pos: v2f32, cam: Camera) -> v2f32
+camera_lookat_point :: proc(camera: ^Camera, point: v2f32, bounds: [2]Range(f32))
 {
-  scale := VIEWPORT_SIZE / user.viewport.zw
-  return (pos - user.viewport.xy) * scale + cam.pos
+  viewport_half := VIEWPORT_SIZE / 2
+  world_half_extents := viewport_half * camera.zoom
+  center := point
+
+  for bound, axis in bounds
+  {
+    min_center := bound.min + world_half_extents[axis]
+    max_center := bound.max - world_half_extents[axis]
+    if max_center < min_center
+    {
+      center[axis] = (bound.min + bound.max) / 2
+    }
+    else
+    {
+      center[axis] = clamp(point[axis], min_center, max_center)
+    }
+  }
+
+  camera.pos = center / camera.zoom - viewport_half
 }
 
 @(require_results)
-world_to_screen :: proc(pos: v2f32, cam: Camera) -> v2f32
+screen_to_world :: proc(pos: v2f32, camera: Camera) -> v2f32
 {
-  scale := user.viewport.zw / VIEWPORT_SIZE
-  return (pos - cam.pos) * scale + user.viewport.xy
+  viewport_pos := (pos - user.viewport.xy) * (VIEWPORT_SIZE / user.viewport.zw)
+  return (viewport_pos + camera.pos) * camera.zoom
+}
+
+@(require_results)
+world_to_screen :: proc(pos: v2f32, camera: Camera) -> v2f32
+{
+  viewport_pos := (pos / camera.zoom) - camera.pos
+  return viewport_pos * (user.viewport.zw / VIEWPORT_SIZE) + user.viewport.xy
 }
 
 Noise_Source :: struct
@@ -2460,8 +2351,6 @@ entity_state_walk :: proc(this: ^Entity, ctx: ^Entity_State_Context)
 
 entity_state_wander :: proc(en: ^Entity, ctx: ^Entity_State_Context)
 {
-  assert(ctx != nil)
-
   gm := get_active_game()
   creature_desc := &res.creatures[en.name]
   wander := &en.state_data.wander
@@ -2471,8 +2360,7 @@ entity_state_wander :: proc(en: ^Entity, ctx: ^Entity_State_Context)
   {
   case .Choose:
     point: [2]f32
-    attempts: int
-    for attempts < 100
+    for attempts := 1; attempts <= 100; attempts += 1
     {
       point = cast(v2f32) rand.range_2i32(creature_desc.wander_range)
       point.x *= -1 if rand.boolean() else 1
@@ -2481,13 +2369,12 @@ entity_state_wander :: proc(en: ^Entity, ctx: ^Entity_State_Context)
 
       if point_in_zone_bounds(point, gm.active_zone) do break
 
-      attempts += 1
-    }
-
-    if attempts == 100
-    {
-      log.warn("[game]: Maximum attempts reached at selecting creature wander point!\n")
-      point = wander.point
+      if attempts == 100
+      {
+        log.warn("[game]: Maximum attempts reached at selecting creature wander point!\n")
+        point = wander.point
+        break
+      }
     }
 
     wander.point = point
@@ -2556,9 +2443,15 @@ entity_state_flee :: proc(en: ^Entity, ctx: ^Entity_State_Context)
     if arrived
     {
       flee.count += 1
-      if flee.count == 3
+      if flee.count == creature_desc.flee_points
       {
+        if .Hostile in en.props
+        {
+          en.health += 3
+        }
+        
         entity_set_state(en, .Wander)
+
         break
       }
       else
@@ -2577,13 +2470,6 @@ entity_state_pursue :: proc(en: ^Entity, ctx: ^Entity_State_Context)
 
   gm := get_active_game()
   creature_desc := &res.creatures[en.name]
-
-  if en.health <= 3
-  {
-    en.state_ctx.flee_speed_mult = 5
-    entity_set_state(en, .Flee)
-    return
-  }
 
   target_pos: v2f32
   switch v in en.target
@@ -2640,11 +2526,6 @@ entity_state_bob :: proc(this: ^Entity, ctx: ^Entity_State_Context)
   }
 }
 
-entity_state_hold_cross :: proc(this: ^Entity, ctx: ^Entity_State_Context)
-{
-  
-}
-
 roll_loot_table :: proc(loot_table: Loot_Table_Name) -> Item_Name
 {
   result: Item_Name
@@ -2661,327 +2542,36 @@ roll_loot_table :: proc(loot_table: Loot_Table_Name) -> Item_Name
   return result
 }
 
-
-// Zone ///////////////////////////////////////////////////////////////////////////////////
-
-
-TILE_SIZE        :: 8
-ZONE_MARGIN_SIZE :: 0
-MAX_ZONE_TILES   :: 128 * 128
-
-Zone_Name :: enum
+day_light_color :: proc(t: f32) -> v4f32
 {
-  Wilderness,
-  Shop,
-}
+  DAY_LENGTH :: 1.0 * 60.0
+  NIGHT :: v4f32{0.09, 0.12, 0.21, 1.0}
+  DAY   :: v4f32{1.00, 1.00, 1.00, 1.0}
 
-Zone_Desc :: struct
-{
-  name:   string,
-  width:  int,
-  height: int,
-}
-
-Tile :: struct
-{
-  sprite: Sprite_Name,
-  rot:    f16,
-}
-
-Tile_Coord :: distinct [2]f32
-
-tile_idx_from_coord :: proc(coord: Tile_Coord) -> int
-{
-  gm := get_active_game()
-  zone := res.zones[gm.active_zone]
-  return int(coord.x + (coord.y * f32(zone.width / TILE_SIZE)))
-}
-
-tile_coord_from_idx :: proc(idx: int) -> Tile_Coord
-{
-  gm := get_active_game()
-  zone := res.zones[gm.active_zone]
-  return {f32(idx % (zone.width / TILE_SIZE)), f32(idx / (zone.width / TILE_SIZE))}
-}
-
-point_in_zone_bounds :: proc(point: v2f32, region: Zone_Name) -> bool
-{
-  gm := get_active_game()
-  zone := res.zones[gm.active_zone]
-  return point_rect_overlap(point, Rect{{0, 0}, {f32(zone.width), f32(zone.height)}})
-}
-
-generate_clump :: proc(kinds: []Entity_Name, count, radius: i32)
-{
-  gm := get_active_game()
-  zone := res.zones[gm.active_zone]
-
-  radius := min(radius, i32(zone.width/2), i32(zone.height/2))
-
-  bounds := [2]Range(i32){
-    {radius, i32(zone.width) - radius},
-    {radius, i32(zone.height) - radius},
+  @(static)
+  keys := [?]struct{hour: f32, color: v4f32}{
+    { 0.0, NIGHT},
+    { 5.0, NIGHT},
+    { 6.5, {0.85, 0.65, 0.55, 1.0}},
+    { 8.0, DAY},
+    {17.0, DAY},
+    {18.5, {0.90, 0.52, 0.38, 1.0}},
+    {20.0, NIGHT},
+    {24.0, NIGHT},
   }
-  origin := rand.range_2i32(bounds)
 
-  for _ in 0..<count
+  hour := math.mod(8.0 + 24.0 * t / DAY_LENGTH, 24.0)
+
+  for i in 1..<len(keys)
   {
-    offset := rand.range_2i32({{-radius, radius}, {-radius, radius}})
-    entity := spawn_entity(rand.choice_slice(kinds[:]), v2f32(origin + offset))
-  }
-}
-
-generate_wilderness :: proc()
-{
-  gm := get_active_game()
-  zone := res.zones[.Wilderness]
-  size := (zone.width / TILE_SIZE) * (zone.height / TILE_SIZE)
-
-  mem.zero(&gm.tiles[0], size_of(gm.tiles))
-
-  grass_kinds := [?]Entity_Name{.Grass_1, .Grass_2, .Grass_3}
-  grasses: [dynamic; len(grass_kinds)]Entity_Name
-  for grass in grass_kinds
-  {
-    sprite := res.entities[grass].animations[.Idle].(Sprite_Name)
-    if res.sprites[sprite].size.x > 0
+    if hour <= keys[i].hour
     {
-      append(&grasses, grass)
+      a, b := keys[i - 1], keys[i]
+      t := (hour - a.hour) / (b.hour - a.hour)
+      t = t * t * (3.0 - 2.0 * t)
+      return a.color + (b.color - a.color) * t
     }
   }
 
-  if len(grasses) > 0
-  {
-    for _ in 0..<8
-    {
-      generate_clump(grasses[:], 16, 32)
-    }
-  }
-
-  for _ in 0..<4
-  {
-    @(static)
-    lavenders := [?]Entity_Name{.Lavender}
-    generate_clump(lavenders[:], 8, 16)
-  }
-
-  for _ in 0..<4
-  {
-    @(static)
-    flowers := [?]Entity_Name{.Chamomile, .Sunflower, .Tulip}
-    generate_clump(flowers[:], 8, 16)
-  }
-
-  for _ in 0..<64
-  {
-    bounds := [2]Range(f32){
-      {0, f32(zone.width)},
-      {0, f32(zone.height)},
-    }
-
-    pos := rand.range_2f32(bounds)
-    choice := cast(Entity_Name) rand.range_i32({i32(Entity_Name.Chamomile), i32(Entity_Name.Red_Mushroom)})
-
-    spawn_entity(choice, pos)
-  }
-
-  unpause_sound_group(.Ambience)
-  // play_sound(.Forest_Ambience, volume=0.25)
-}
-
-generate_shop :: proc()
-{
-  gm := get_active_game()
-  zone := res.zones[.Shop]
-  size := (zone.width / TILE_SIZE) * (zone.height / TILE_SIZE)
-
-  mem.zero(&gm.tiles[0], size_of(gm.tiles))
-
-  for tile_idx in 0..<len(gm.tiles[:size])
-  {
-    sprite: Sprite_Name
-
-    roll := rand.range_i32({1, 5})
-    switch roll
-    {
-    case 1:
-      sprite = .Tile_Floor_1
-    case 2:
-      sprite = .Tile_Floor_3
-    case:
-      sprite = .Tile_Floor_2
-    }
-
-    gm.tiles[tile_idx].sprite = sprite
-
-    @(static)
-    rotations := [?]f16{0}
-    gm.tiles[tile_idx].rot = rotations[rand.range_i32({0, len(rotations)-1})]
-  }
-
-  spawn_creature(.Zombie, {20, 20})
-
-  pause_sound_group(.Ambience)
-  reset_sound_group(.Ambience)
-}
-
-
-// Debug_Entity //////////////////////////////////////////////////////////////////////////
-
-MAX_DEBUG_ENTITIES :: 512
-
-Debug_Entity :: distinct Entity
-
-push_debug_entity :: proc() -> ^Debug_Entity
-{
-  gm := get_active_game()
-
-  result := &gm.debug_entities[gm.debug_entities_pos]
-  result.flags.update = true
-  result.flags.render = true
-  result.props += {.Interpolate, .Marked_For_Death}
-
-  tt.free_transform(&gm.transform_tree, result.xform)
-  result.xform = tt.alloc_transform(&gm.transform_tree)
-
-  gm.debug_entities_pos += 1
-  if gm.debug_entities_pos == len(gm.debug_entities)
-  {
-    gm.debug_entities_pos = 0
-  }
-
-  return result
-}
-
-pop_debug_entity :: proc(den: ^Debug_Entity)
-{
-  gm := get_active_game()
-
-  tt.free_transform(&gm.transform_tree, den.xform)
-  den^ = {}
-  gm.debug_entities_pos -= 1
-
-  // NOTE(dg): This is not a good solution because it breaks interpolation.
-  if gm.debug_entities_pos == -1
-  {
-    gm.debug_entities_pos = len(gm.debug_entities)-1
-  }
-}
-
-debug_rect :: proc(
-  pos:    v2f32,
-  scale:  v2f32,
-  color:  v4f32 = {0, 1, 0, 0.25},
-) -> (
-  ^Debug_Entity,
-){
-  result := push_debug_entity()
-  tt.local(result).pos = pos
-  tt.local(result).scale = scale
-  result.color.rgb = color.rgb
-  result.tint = {1, 1, 1, color.a}
-  result.sprite = .UI_Rect
-
-  return result
-}
-
-debug_circle :: proc(
-  pos:    v2f32,
-  radius: f32,
-  color:  v4f32 = {0, 1, 0, 0.25},
-) -> (
-  ^Debug_Entity,
-){
-  result := push_debug_entity()
-  tt.local(result).pos = pos
-  tt.local(result).scl = {radius/8, radius/8}
-  result.color.rgb = color.rgb
-  result.tint = {1, 1, 1, color.a}
-  result.sprite = .Circle
-
-  return result
-}
-
-
-// Timer /////////////////////////////////////////////////////////////////////////////////
-
-
-Timer :: struct
-{
-  end_time: f32,
-  ticking:  bool,
-}
-
-timer_start :: proc(timer: ^Timer, duration: f32)
-{
-  timer.end_time = get_active_game().t + duration
-  timer.ticking = true
-}
-
-timer_timeout :: proc(timer: ^Timer) -> bool
-{
-  return timer.ticking && get_active_game().t >= timer.end_time
-}
-
-timer_remaining :: proc(timer: ^Timer) -> f32
-{
-  return timer.end_time - get_active_game().t
-}
-
-
-// Input ///////////////////////////////////////////////////////////////////////////////////
-
-key_down :: platform.key_down
-key_up   :: platform.key_up
-
-@(require_results)
-key_just_down :: proc(key: platform.Key_Kind) -> bool
-{
-  return key_down(key) && !get_active_game().prev_keys[key]
-}
-
-@(require_results)
-key_just_up :: proc(key: platform.Key_Kind) -> bool
-{
-  return key_up(key) && get_active_game().prev_keys[key]
-}
-
-mouse_btn_down :: platform.mouse_btn_down
-mouse_btn_up   :: platform.mouse_btn_up
-
-@(require_results)
-mouse_btn_just_down :: proc(btn: platform.Mouse_Btn_Kind) -> bool
-{
-  return mouse_btn_down(btn) && !get_active_game().prev_mouse_btns[btn]
-}
-
-@(require_results)
-mouse_btn_just_up :: proc(btn: platform.Mouse_Btn_Kind) -> bool
-{
-  return mouse_btn_up(btn) && get_active_game().prev_mouse_btns[btn]
-}
-
-input_down :: platform.input_down
-input_up   :: platform.input_up
-
-@(require_results)
-input_just_down :: proc(input: platform.Input_Source) -> bool
-{
-  switch v in input
-  {
-  case platform.Key_Kind:       return key_just_down(v)
-  case platform.Mouse_Btn_Kind: return mouse_btn_down(v)
-  case:                         return false
-  }
-}
-
-@(require_results)
-input_just_up :: proc(input: platform.Input_Source) -> bool
-{
-  switch v in input
-  {
-  case platform.Key_Kind:       return key_just_up(v)
-  case platform.Mouse_Btn_Kind: return mouse_btn_just_up(v)
-  case:                         return false
-  }
+  return NIGHT
 }

@@ -414,8 +414,8 @@ draw_game :: proc(gm: ^Game)
   draw_st.push_data.xform = vmath.IDENTITY_3X3F
   draw_st.push_data.xform[1][1] *= -1
   draw_st.push_data.xform *= vmath.orthographic(0, VIEWPORT_WIDTH, 0, VIEWPORT_HEIGHT)
-  draw_st.push_data.xform *= vmath.transform_3x3f(-gm.camera.pos, gm.camera.rot, gm.camera.scl)
-  draw_st.push_data.light_color = gm.light_color
+  draw_st.push_data.xform *= vmath.transform_3x3f(-gm.camera.pos, 0, 1/gm.camera.zoom)
+  draw_st.push_data.light_color = gm.active_zone == .Wilderness ? day_light_color(gm.t) : gm.light_color
   draw_st.push_data.vertex_buf = draw_st.sprite_vertex_buf.addr
   render.push_data(&draw_st.push_data, size_of(draw_st.push_data))
 
@@ -513,7 +513,7 @@ draw_game :: proc(gm: ^Game)
 // UI ////////////////////////////////////////////////////////////////////////////////////
 
 
-ui_draw :: proc(tree: ^ui.Tree, space: Draw_Space, camera := CAMERA_DEFAULT)
+draw_ui :: proc(tree: ^ui.Tree, space: Draw_Space, camera := CAMERA_DEFAULT)
 {
   scratch := mem.temp_begin(mem.get_scratch())
   defer mem.temp_end(scratch)

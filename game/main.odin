@@ -164,7 +164,7 @@ main :: proc()
     switch user.screen
     {
     case .Main_Menu:
-      ui_draw(&user.gui_tree, .Screen)
+      draw_ui(&user.gui_tree, .Screen)
 
     case .Game:
       alpha := accumulator / TIME_STEP
@@ -172,10 +172,10 @@ main :: proc()
       if res_game.started
       {
         draw_game(&res_game)
-        ui_draw(&global.wui_tree, .World, res_game.camera)
+        draw_ui(&global.wui_tree, .World, res_game.camera)
       }
 
-      ui_draw(&user.gui_tree, .Screen)
+      draw_ui(&user.gui_tree, .Screen)
     }
 
     render.end_frame()

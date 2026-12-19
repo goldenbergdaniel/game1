@@ -218,6 +218,10 @@ Sprite_Name :: enum int
   Brown_Mushroom,
   Red_Mushroom,
   Stump,
+  Tree_Red,
+  Tree_Orange,
+  Tree_Yellow,
+  Tree_Green,
 
   Heart_Healthy_1,
   Heart_Healthy_2,
@@ -378,6 +382,10 @@ Entity_Name :: enum
   Brown_Mushroom,
   Red_Mushroom,
   Stump,
+  Tree_Red,
+  Tree_Orange,
+  Tree_Yellow,
+  Tree_Green,
 }
 
 Item_Name :: enum
@@ -472,6 +480,7 @@ Creature_Desc :: struct
   shadow_offset:   v2f32,
   wander_range:    Range(i32),
   flee_range:      Range(i32),
+  flee_points:     int,
   noise_threshold: f32,
   reaction_time:   f32,
   health:          i32,
@@ -575,6 +584,11 @@ init_resources :: proc(arena: ^mem.Arena)
     res.sprites[.Shadow_1].pivot = {3.5, 0.5, 0}
     res.sprites[.Shadow_2].pivot = {5.5, 0.5, 0}
     res.sprites[.Shadow_3].pivot = {7.5, 0.5, 0}
+
+    res.sprites[.Tree_Red].pivot = {9.5, 39.0, 0}
+    res.sprites[.Tree_Orange].pivot = {9.5, 39.0, 0}
+    res.sprites[.Tree_Yellow].pivot = {9.5, 39.0, 0}
+    res.sprites[.Tree_Green].pivot = {9.5, 39.0, 0}
 
     res.sprites[.Blood_Pool_1].pivot = {3.5, 1.0, 0}
     res.sprites[.Blood_Pool_2].pivot = {3.5, 2.0, 0}
@@ -1307,6 +1321,18 @@ init_resources :: proc(arena: ^mem.Arena)
           radius = 4,
         },
       },
+      .Tree_Red = {
+        animations = #partial {.Idle = .Tree_Red},
+      },
+      .Tree_Orange = {
+        animations = #partial {.Idle = .Tree_Orange},
+      },
+      .Tree_Yellow = {
+        animations = #partial {.Idle = .Tree_Yellow},
+      },
+      .Tree_Green = {
+        animations = #partial {.Idle = .Tree_Green},
+      },
     }
   }
 
@@ -1321,12 +1347,11 @@ init_resources :: proc(arena: ^mem.Arena)
         corpse = .Zombie_Corpse,
         blood_pool = .Blood_Pool_L,
         wander_range = {50, 100},
-        flee_range = {100, 300},
-        noise_threshold = 30,
-        reaction_time = 0.2,
+        flee_range = {100, 200},
+        flee_points = 1,
         health = 10,
         speed = 15,
-        view_dist = 300,
+        view_dist = 100,
         loot_table = .Nil,
       },
       .Deer = {
@@ -1334,6 +1359,7 @@ init_resources :: proc(arena: ^mem.Arena)
         blood_pool = .Blood_Pool_L,
         wander_range = {10, 50},
         flee_range = {50, 100},
+        flee_points = 3,
         noise_threshold = 30,
         reaction_time = 0.2,
         health = 3,
@@ -1346,6 +1372,7 @@ init_resources :: proc(arena: ^mem.Arena)
         shadow = .Shadow_Rabbit_Idle,
         wander_range = {10, 50},
         flee_range = {50, 100},
+        flee_points = 3,
         noise_threshold = 35,
         reaction_time = 0.1,
         health = 1,
@@ -1356,9 +1383,9 @@ init_resources :: proc(arena: ^mem.Arena)
         corpse = .Squirrel_Corpse,
         blood_pool = .Blood_Pool_M,
         shadow = .Shadow_1,
-        shadow_offset = {},
         wander_range = {10, 50},
         flee_range = {50, 100},
+        flee_points = 3,
         noise_threshold = 35,
         reaction_time = 0.1,
         health = 1,
@@ -1384,7 +1411,7 @@ init_resources :: proc(arena: ^mem.Arena)
         speed = 512.0,
         capacity = 6,
         handedness = .One_Handed,
-        z_layer = .Weapon_Back,
+        z_layer = .Weapon_Front,
       },
       .Rifle = {
         sprite = .Rifle,
