@@ -386,12 +386,8 @@ draw_decorated_text :: proc(
   }
 }
 
-
-// Game //////////////////////////////////////////////////////////////////////////////////
-
-
 draw_game :: proc(gm: ^Game)
-{
+{ 
   set_active_game(gm)
 
   window_size := platform.window_get_size(&user.window)
@@ -447,13 +443,14 @@ draw_game :: proc(gm: ^Game)
   en_targets_cnt: int
   for &en in gm.entities do if en.flags.render
   {
-    if point_rect_overlap(tt.global_pos(en), camera_rect(gm.camera, 10))
+    en_screen_pos := world_to_screen(tt.global_pos(en), gm.camera)
+    if point_rect_overlap(en_screen_pos, viewport_cull_rect(1024))
     {
       en_targets[en_targets_cnt] = &en
       en_targets_cnt += 1
     }
   }
-  
+
   slice.stable_sort_by(en_targets[:en_targets_cnt], proc(i, j: ^Entity) -> bool {
     if i.layer == j.layer
     {
@@ -481,10 +478,12 @@ draw_game :: proc(gm: ^Game)
   // - Draw particle ---
   for &par in gm.particles do if .Render in par.props
   {
-    if !point_rect_overlap(par.pos, camera_rect(gm.camera, 10)) do continue
-
-    desc := &res.particles[par.name]
-    draw_sprite(desc.sprite, par.pos, par.scl, par.rot, par.tint, par.color)
+    en_screen_pos := world_to_screen(par.pos, gm.camera)
+    if point_rect_overlap(en_screen_pos, viewport_cull_rect(256))
+    {
+      desc := &res.particles[par.name]
+      draw_sprite(desc.sprite, par.pos, par.scl, par.rot, par.tint, par.color)
+    }
   }
 
   // - Draw debug entities ---
@@ -493,12 +492,13 @@ draw_game :: proc(gm: ^Game)
     for &den in gm.debug_entities do if den.flags.render
     {
       den_pos := tt.global_pos(den)
-
-      if !point_rect_overlap(den_pos, camera_rect(gm.camera, 10)) do continue
-
-      den_scl := tt.global_scl(den)
-      den_rot := tt.global_rot(den)
-      draw_sprite(den.sprite, den_pos, den_scl, den_rot, den.tint, den.color)
+      den_screen_pos := world_to_screen(den_pos, gm.camera)
+      if point_rect_overlap(den_screen_pos, viewport_cull_rect(512))
+      {
+        den_scl := tt.global_scl(den)
+        den_rot := tt.global_rot(den)
+        draw_sprite(den.sprite, den_pos, den_scl, den_rot, den.tint, den.color)
+      }
     }
   }
 
@@ -508,10 +508,6 @@ draw_game :: proc(gm: ^Game)
 
   set_active_game(nil)
 }
-
-
-// UI ////////////////////////////////////////////////////////////////////////////////////
-
 
 draw_ui :: proc(tree: ^ui.Tree, space: Draw_Space, camera := CAMERA_DEFAULT)
 {
@@ -584,6 +580,11 @@ draw_ui :: proc(tree: ^ui.Tree, space: Draw_Space, camera := CAMERA_DEFAULT)
 
 // Util //////////////////////////////////////////////////////////////////////////////////
 
+
+viewport_cull_rect :: proc(padding: f32) -> Rect
+{
+  return {user.viewport.xy - padding, user.viewport.zw + 2 * padding}
+}
 
 rgba_from_hsva :: proc(hsva: v4f32) -> (rgba: v4f32)
 {

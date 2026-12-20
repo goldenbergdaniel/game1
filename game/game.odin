@@ -195,6 +195,8 @@ game_start :: proc(gm: ^Game)
   spawn_entity(.Tree_Orange, {60, 56})
   spawn_entity(.Tree_Green, {82, 63})
 
+  spawn_entity(.Tree_Green, {82, 500})
+
   set_active_game(nil)
 }
 
@@ -316,6 +318,15 @@ game_update :: proc(gm: ^Game, dt: f32)
       else if key_just_down(.S_3)
       {
         entity_equip_weapon(player, .Rifle)
+      }
+
+      if key_down(.Backspace)
+      {
+        gm.camera.zoom = 8
+      }
+      else
+      {
+        gm.camera.zoom = 1
       }
     }
   }
@@ -1181,13 +1192,7 @@ Camera :: struct
   zoom: f32,
 }
 
-CAMERA_DEFAULT :: Camera{{0, 0}, 0}
-
-@(require_results)
-camera_rect :: proc(cam: Camera, margin: f32) -> Rect
-{
-  return Rect{cam.pos - margin, user.viewport.zw + margin}
-}
+CAMERA_DEFAULT :: Camera{{0, 0}, 1}
 
 camera_lookat_point :: proc(camera: ^Camera, point: v2f32, bounds: [2]Range(f32))
 {
