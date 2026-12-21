@@ -615,3 +615,12 @@ rgba_from_hsva :: proc(hsva: v4f32) -> (rgba: v4f32)
 
   return {r, g, b, a}
 }
+
+// rgba_from_hex :: proc(hex: u32, a: f32 = 1) -> v4f32
+// {
+//   r := f32((hex >> 8) & 0xff)
+//   g := f32((hex >> 16) & 0xff)
+//   b := f32((hex >> 24) & 0xff)
+
+//   return v4f32{r, g, b, a} / 255.0
+// }

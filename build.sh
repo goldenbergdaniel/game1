@@ -16,7 +16,7 @@ glslc -fshader-stage=vert -DVS game/shaders/shader.glsl -o game/shaders/out/shad
 glslc -fshader-stage=frag -DFS game/shaders/shader.glsl -o game/shaders/out/shader.frag.spv
 
 if [[ $MODE == "check" ]]; then
-  odin check game -collection:ext=ext
+  odin check game -collection:ext=ext -vet-style
 elif [[ $MODE == "debug" ]]; then
   odin build game -collection:ext=ext -linker:mold -o:none -debug
   ./game.bin

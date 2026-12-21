@@ -15,7 +15,7 @@ import "ui"
 // Global //////////////////////////////////////////////////////////////////////////////////
 
 
-SELECTION_DIST :: 300.0 // 30.0
+SELECTION_DIST :: 300.0
 
 global: struct
 {
@@ -319,6 +319,10 @@ game_update :: proc(gm: ^Game, dt: f32)
       {
         entity_equip_weapon(player, .Rifle)
       }
+      else if key_just_down(.S_4)
+      {
+        entity_equip_weapon(player, .Assault_Rifle)
+      }
 
       if key_down(.Backspace)
       {
@@ -411,14 +415,16 @@ game_update :: proc(gm: ^Game, dt: f32)
     weapon, _ := entity_child_at(player, 1)
     weapon_desc := &res.weapons[gm.weapon.kind]
 
-    // debug_circle(tt.global_pos(player) + weapon_desc.hold_off, 1, {1, 0, 0, 0})
-
     // - Rotate equipped weapon ---
     if player.equipped.weapon_name != .Nil
     {
-      pivot := tt.global_pos(player)
-      pivot.x += weapon_desc.hold_off.x * -1 if player.flip_h else 1
-      pivot.y += weapon_desc.hold_off.y
+      if .Flip_To_Target in player.props && player.state != .Harvest
+      {
+        entity_flip_to_target(player, cursor_pos)
+      }
+
+      tt.local(weapon).pos = weapon_desc.hold_off * entity_flip_vec(player)
+      pivot := tt.global_pos(weapon)
 
       diff := vmath.normalize(cursor_pos - pivot)
       angle := math.atan2(diff.y, diff.x)
@@ -457,18 +463,33 @@ game_update :: proc(gm: ^Game, dt: f32)
         os.exit(1)
       }
 
+      // Apply the sprite's flip in weapon space before the transform rotates the offset.
+      shot_offset := weapon_desc.shot_pos * entity_flip_vec(weapon)
+      tt.local(weapon.shot_point).pos = shot_offset
+      tt.local(muzzle_flash).pos = shot_offset
+      
+      eject_offset := shot_offset + (weapon_desc.eject_off * entity_flip_vec(weapon))
+      tt.local(weapon.eject_point).pos = eject_offset
+
       if !player.attack_timer.ticking
       {
         timer_start(&player.attack_timer, weapon_desc.shot_time)
       }
 
       can_shoot := platform.input_down(res.actions[.Attack]) &&
-                   timer_timeout(&player.attack_timer) &&
+                   timer_timeout(player.attack_timer) &&
                    !gm.weapon.holstered
 
       if can_shoot
       {
         player.attack_timer.ticking = false
+
+        if weapon_desc.fire_anim != .Nil
+        {
+          weapon.animation.frame_idx = 0
+          weapon.animation.duration = 0
+          entity_play_animation(weapon, .Fire, false)
+        }
 
         shot_point_pos := tt.global_pos(weapon.shot_point)
 
@@ -476,30 +497,23 @@ game_update :: proc(gm: ^Game, dt: f32)
         tt.local(proj).rot = tt.global_rot(weapon.shot_point)
         proj.vel.x = math.cos(tt.local_rot(proj)) * weapon_desc.speed
         proj.vel.y = math.sin(tt.local_rot(proj)) * weapon_desc.speed
-        proj.damage = cast(i32) res.weapons[gm.weapon.kind].damage
+        proj.damage = res.weapons[gm.weapon.kind].damage
 
-        timer_start(&player.equipped.muzzle_timer, 0.1)
+        timer_start(&player.equipped.muzzle_timer, 0.05)
         muzzle_flash.flags.render = true
 
-        entity_distort(weapon, .Width, tt.local(weapon).scl.x*0.8, 5*dt)
-        spawn_particles(.Gun_Smoke, shot_point_pos)
-        play_sound(.Gun_Shot, volume=0.1, pitch=rand.range_f32({0.8, 1.2}))
+        entity_distort(weapon, .Width, tt.local(weapon).scl.x*0.9, 5*dt)
+        play_sound(.Gun_Shot, volume=0.3, pitch=weapon_desc.pitch)
         emit_noise(60, shot_point_pos)
+
+        spawn_particles(.Gun_Smoke, shot_point_pos)
+        if .Drop_Shell_Casing in weapon_desc.props
+        {
+          spawn_particles(.Shell_Casing, tt.global_pos(weapon.eject_point))
+        }
       }
 
-      // - Position effects ---
-      if weapon.flip_v
-      {
-        tt.local(weapon.shot_point).pos = weapon_desc.shot_pos + {0, 3}
-        tt.local(muzzle_flash).pos = weapon_desc.shot_pos + {0, 3}
-      }
-      else
-      {
-        tt.local(weapon.shot_point).pos = weapon_desc.shot_pos
-        tt.local(muzzle_flash).pos = weapon_desc.shot_pos
-      }
-
-      if timer_timeout(&player.equipped.muzzle_timer)
+      if timer_timeout(player.equipped.muzzle_timer)
       {
         player.equipped.muzzle_timer.ticking = false
         muzzle_flash.flags.render = false
@@ -628,7 +642,7 @@ game_update :: proc(gm: ^Game, dt: f32)
         }
       }
 
-      if timer_timeout(&en.flee_timer)
+      if timer_timeout(en.flee_timer)
       {
         en.flee_timer.ticking = false
         entity_set_state(&en, .Flee)
@@ -834,10 +848,25 @@ game_update :: proc(gm: ^Game, dt: f32)
         timer_start(&en.death_timer, 2.0)
       }
 
-      if timer_timeout(&en.death_timer)
+      if timer_timeout(en.death_timer)
       {
         kill_entity(&en)
       }
+    }
+  }
+
+  // - Position holstered weapon ---
+  if gm.weapon.holstered
+  {
+    if weapon, ok := entity_child_at(player, 1); ok
+    {
+      weapon_desc := &res.weapons[gm.weapon.kind]
+      holster_off := weapon_desc.holster_off * entity_flip_vec(player)
+      holster_off.y += 1 if .Sneaking in player.props else 0
+
+      tt.local(weapon).pos = holster_off
+      tt.local(weapon).rot = weapon_desc.holster_rot
+      weapon.flip_v = player.flip_h
     }
   }
 
@@ -852,29 +881,6 @@ game_update :: proc(gm: ^Game, dt: f32)
       {
         en.animation.duration = 0
         en.animation.frame_idx = entity_animation_last_frame(&en) if en.animation.reverse else 0
-      }
-    }
-
-    // - Equipped weapon ---
-    {
-      weapon, weapon_exists := entity_child_at(player, 1)
-      if weapon_exists && gm.weapon.holstered
-      {
-        holster_off := res.weapons[gm.weapon.kind].holster_off
-        holster_off *= entity_flip_vec(player)
-        holster_off.y += 1 if .Sneaking in player.props else 0
-
-        tt.local(weapon).pos = holster_off
-        tt.local(weapon).rot = res.weapons[gm.weapon.kind].holster_rot
-
-        weapon.flip_v = player.flip_h
-      }
-      else
-      {
-        hold_off := res.weapons[gm.weapon.kind].hold_off
-        hold_off *= entity_flip_vec(player)
-        hold_off.y += 0 if .Sneaking in player.props else 0
-        tt.local(weapon).pos = hold_off
       }
     }
 
@@ -1033,6 +1039,10 @@ game_update :: proc(gm: ^Game, dt: f32)
             {
               en.animation.frame_idx = 0
             }
+            else if en.animation.state == .Fire
+            {
+              entity_play_animation(&en, .Idle, true)
+            }
           }
           else
           {
@@ -1044,7 +1054,7 @@ game_update :: proc(gm: ^Game, dt: f32)
 
     if .Flash_Color in en.props
     {
-      if timer_timeout(&en.flash_color_timer)
+      if timer_timeout(en.flash_color_timer)
       {
         en.color = {0, 0, 0, 0}
         en.props -= {.Flash_Color}
@@ -1405,6 +1415,7 @@ Entity :: struct
     muzzle_timer: Timer,
   },
   shot_point:        tt.Transform,
+  eject_point:       tt.Transform,
   loot_table:        Loot_Table_Name,
   target:            union{v2f32, Entity_Ref},
 }
@@ -1675,6 +1686,7 @@ spawn_player :: proc() -> ^Entity
 
     weapon.props += {.Interpolate}
     weapon.shot_point = tt.alloc_transform(&gm.transform_tree, weapon)
+    weapon.eject_point = tt.alloc_transform(&gm.transform_tree, weapon)
 
     tt.set_parent(weapon, player)
 
@@ -2158,6 +2170,8 @@ entity_equip_weapon :: proc(en: ^Entity, kind: Weapon_Name)
 
   weapon.flags.render = kind != .Nil
   weapon.animation.data[.Idle] = res.weapons[kind].sprite
+  weapon.animation.data[.Fire] = res.weapons[kind].fire_anim
+  entity_play_animation(weapon, .Idle, true)
 
   gm := get_active_game()
   gm.weapon.kind = kind
@@ -2190,6 +2204,7 @@ entity_holster_weapon :: proc(en: ^Entity, holster: bool)
       en.equipped.weapon_name = .Nil
       weapon.layer = .Weapon_Back
       weapon.flags.interpolate = false
+      entity_play_animation(weapon, .Idle, true)
     }
     else
     {
@@ -2404,7 +2419,7 @@ entity_state_wander :: proc(en: ^Entity, ctx: ^Entity_State_Context)
       timer_start(&wander.wait_timer, duration)
     }
 
-    if timer_timeout(&wander.wait_timer)
+    if timer_timeout(wander.wait_timer)
     {
       wander.wait_timer.ticking = false
       wander.state = .Choose

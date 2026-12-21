@@ -148,13 +148,17 @@ Sprite_Name :: enum int
   Zombie_Melee_2,
   Zombie_Corpse,
 
-  Revolver,
+  Revolver_1,
+  Revolver_2,
   Rifle,
+  Assault_Rifle_1,
+  Assault_Rifle_2,
   Shotgun,
   Muzzle_Flash,
   Bullet,
   Smoke_Particle,
   Blood_Particle,
+  Shell_Casing,
 
   Item_Venison,
   Item_Rabbit_Foot,
@@ -303,6 +307,9 @@ Animation_Name :: enum
   Blood_Pool_Expand_M,
   Blood_Pool_Expand_L,
 
+  Revolver_Fire,
+  Assault_Rifle_Fire,
+
   Heart_Healthy,
   Heart_Bruised,
   Heart_Damaged,
@@ -328,6 +335,7 @@ Animation_State :: enum
   Harvest_Blood,
   Hold_Cross,
   Expand,
+  Fire,
 }
 
 Sprite_Or_Animation :: union #shared_nil
@@ -407,6 +415,7 @@ Weapon_Name :: enum
   Nil,
   Revolver,
   Rifle,
+  Assault_Rifle,
 }
 
 Loot_Table_Name :: enum
@@ -428,6 +437,7 @@ Particle_Name :: enum
   Nil,
   Gun_Smoke,
   Hurt_Blood,
+  Shell_Casing,
 }
 
 Animation_Desc :: struct
@@ -444,9 +454,9 @@ Particle_Desc :: struct
   sprite:        Sprite_Name,
   emmision_kind: Particle_Emmision_Kind,
   props:         bit_set[Particle_Prop],
-  count:         u16,
-  lifetime:      f32,
-  lifetime_var:  f32,
+  count:         Range(i32),
+  kill_time:     Range(f32),
+  drop_time:     Range(f32),
   spread:        f32,
   colors:        [dynamic; 8]v4f32,
   scl:           v2f32,
@@ -492,15 +502,19 @@ Creature_Desc :: struct
 Weapon_Desc :: struct #all_or_none
 {
   sprite:      Sprite_Name,
+  fire_anim:   Animation_Name,
+  props:       bit_set[enum{Drop_Shell_Casing}],
   hold_off:    v2f32,
   holster_off: v2f32,
   holster_rot: f32,
+  eject_off:   v2f32,
   shot_pos:    v2f32,
   shot_time:   f32,
   reload_time: f32,
-  damage:      f32,
+  damage:      i32,
   speed:       f32,
   capacity:    u16,
+  pitch:       f32,
   handedness:  enum{One_Handed, Two_Handed},
   z_layer:     Entity_Layer,
 }
@@ -623,16 +637,16 @@ init_resources :: proc(arena: ^mem.Arena)
     res.sprites[.Hunter_Sneak_Unarmed_3   ].pivot = {2.5, 13.0, 0}
     res.sprites[.Hunter_Sneak_Unarmed_4   ].pivot = {2.5, 13.0, 0}
     res.sprites[.Hunter_Sneak_Unarmed_5   ].pivot = {2.5, 12.0, 0}
-    res.sprites[.Hunter_Sneak_One_Handed_1].pivot = {2.5, 13.0, 0}
-    res.sprites[.Hunter_Sneak_One_Handed_2].pivot = {2.5, 14.0, 0}
-    res.sprites[.Hunter_Sneak_One_Handed_3].pivot = {2.5, 14.0, 0}
-    res.sprites[.Hunter_Sneak_One_Handed_4].pivot = {2.5, 14.0, 0}
-    res.sprites[.Hunter_Sneak_One_Handed_5].pivot = {2.5, 13.0, 0}
-    res.sprites[.Hunter_Sneak_Two_Handed_1].pivot = {2.5, 13.0, 0}
-    res.sprites[.Hunter_Sneak_Two_Handed_2].pivot = {2.5, 14.0, 0}
-    res.sprites[.Hunter_Sneak_Two_Handed_3].pivot = {2.5, 14.0, 0}
-    res.sprites[.Hunter_Sneak_Two_Handed_4].pivot = {2.5, 14.0, 0}
-    res.sprites[.Hunter_Sneak_Two_Handed_5].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_1].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_2].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_3].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_4].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_One_Handed_5].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_1].pivot = {2.5, 12.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_2].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_3].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_4].pivot = {2.5, 13.0, 0}
+    res.sprites[.Hunter_Sneak_Two_Handed_5].pivot = {2.5, 12.0, 0}
     res.sprites[.Hunter_Harvest_Blood_1   ].pivot = {2.5, 13.0, 0}
     res.sprites[.Hunter_Harvest_Blood_2   ].pivot = {2.5, 12.0, 0}
     res.sprites[.Hunter_Harvest_Blood_3   ].pivot = {2.5, 12.0, 0}
@@ -681,10 +695,13 @@ init_resources :: proc(arena: ^mem.Arena)
     res.sprites[.Zombie_Walk_4].pivot = {2.5, 13.0, 0}
     res.sprites[.Zombie_Walk_5].pivot = {2.5, 13.0, 0}
 
-    res.sprites[.Revolver    ].pivot = {0.0, 3.0, 0}
-    res.sprites[.Rifle       ].pivot = {4.0, 3.0, 0}
-    res.sprites[.Muzzle_Flash].pivot = {0.0, 1.5, 0}
-    res.sprites[.Bullet      ].pivot = {2.0, 0.5, 0}
+    res.sprites[.Revolver_1     ].pivot = {0.0, 3.0, 0}
+    res.sprites[.Revolver_2     ].pivot = {0.0, 2.0, 0}
+    res.sprites[.Rifle          ].pivot = {4.0, 3.0, 0}
+    res.sprites[.Assault_Rifle_1].pivot = {4.0, 3.0, 0}
+    res.sprites[.Assault_Rifle_2].pivot = {4.0, 3.0, 0}
+    res.sprites[.Muzzle_Flash   ].pivot = {0.0, 1.5, 0}
+    res.sprites[.Bullet         ].pivot = {2.0, 0.5, 0}
 
     res.sprites[.Deer_Idle_1].pivot = {5.5, 13.0, 0}
     res.sprites[.Deer_Idle_2].pivot = {6.5, 13.0, 0}
@@ -775,6 +792,20 @@ init_resources :: proc(arena: ^mem.Arena)
   {
     res.animations = {
       .Nil = {},
+
+      .Revolver_Fire = {
+        frames = {
+          {sprite=.Revolver_2, duration=0.08},
+          {sprite=.Revolver_1, duration=0.10},
+        },
+      },
+
+      .Assault_Rifle_Fire = {
+        frames = {
+          {sprite=.Assault_Rifle_2, duration=0.08},
+          {sprite=.Assault_Rifle_1, duration=0.10},
+        },
+      },
 
       .Hunter_Idle_Unarmed = {
         frames = {
@@ -1400,30 +1431,56 @@ init_resources :: proc(arena: ^mem.Arena)
     res.weapons = {
       .Nil = {},
       .Revolver = {
-        sprite = .Revolver,
+        sprite = .Revolver_1,
+        fire_anim = .Revolver_Fire,
+        props = {},
         hold_off = {3.5, -6},
         holster_off = {-2.5, -6},
         holster_rot = rad_from_deg(f32(90.0)),
+        eject_off = 0,
         shot_pos = {6.0, -1.5},
         shot_time = 0.35,
         reload_time = 3.0,
         damage = 1,
         speed = 512.0,
         capacity = 6,
+        pitch = 0.7,
         handedness = .One_Handed,
         z_layer = .Weapon_Front,
       },
       .Rifle = {
         sprite = .Rifle,
+        fire_anim = .Nil,
+        props = {.Drop_Shell_Casing},
         hold_off = {0.5, -6},
         holster_off = {-2.5, -12},
         holster_rot = rad_from_deg(f32(90.0)),
+        eject_off = 0,
         shot_pos = {12.0, -1.5},
         shot_time = 1.0,
         reload_time = 5.0,
         damage = 2,
         speed = 512.0,
         capacity = 5,
+        pitch = 0.8,
+        handedness = .Two_Handed,
+        z_layer = .Weapon_Front,
+      },
+      .Assault_Rifle = {
+        sprite = .Assault_Rifle_1,
+        fire_anim = .Assault_Rifle_Fire,
+        props = {.Drop_Shell_Casing},
+        hold_off = {0.5, -6},
+        holster_off = {-2.5, -12},
+        holster_rot = rad_from_deg(f32(90.0)),
+        eject_off = {-10, 0},
+        shot_pos = {12.0, -0.5},
+        shot_time = 0.10,
+        reload_time = 5.0,
+        damage = 1,
+        speed = 512.0,
+        capacity = 30,
+        pitch = 1.0,
         handedness = .Two_Handed,
         z_layer = .Weapon_Front,
       },
@@ -1556,9 +1613,9 @@ init_resources :: proc(arena: ^mem.Arena)
         emmision_kind = .Burst,
         props = {},
         colors = {{0.5, 0.5, 0.5, 0}, {0.4, 0.4, 0.4, 0}, {0.3, 0.3, 0.3, 0}},
-        count = 4,
-        lifetime = 3.0,
-        scl = {0.7, 0.7},
+        count = {1, 2},
+        kill_time = {3.0, 3.0},
+        scl = 0.7,
         scl_dt = {-0.5, -0.5},
         vel = {48.0, 48.0},
         vel_dt = {0, -120},
@@ -1566,14 +1623,24 @@ init_resources :: proc(arena: ^mem.Arena)
       .Hurt_Blood = {
         sprite = .Blood_Particle,
         emmision_kind = .Burst,
-        props = {.Persist},
+        props = {.Drop},
         colors = {{0.3, 0, 0, 0}, {0.2, 0, 0, 0}, {0.1, 0, 0, 0}},
-        count = 4,
-        lifetime = 0.1,
-        lifetime_var = 0.05,
-        scl = {0.3, 0.3},
+        count = {2, 5},
+        drop_time = {0.05, 0.15},
+        scl = 0.3,
         scl_var = 0.2,
         vel = {48, 48},
+        vel_dt = {0, 256},
+      },
+      .Shell_Casing = {
+        sprite = .Shell_Casing,
+        emmision_kind = .Burst,
+        props = {.Drop},
+        count = {1, 1},
+        drop_time = {0.19, 0.21},
+        kill_time = {1, 1},
+        scl = 0.5,
+        vel = {16, 48},
         vel_dt = {0, 256},
       },
     }

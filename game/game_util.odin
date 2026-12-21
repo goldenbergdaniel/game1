@@ -19,13 +19,13 @@ timer_start :: proc(timer: ^Timer, duration: f32)
   timer.ticking = true
 }
 
-timer_timeout :: proc(timer: ^Timer) -> bool
+timer_timeout :: proc(timer: Timer) -> bool
 {
   gm := get_active_game()
   return timer.ticking && gm.t >= timer.end_time
 }
 
-timer_remaining :: proc(timer: ^Timer) -> f32
+timer_remaining :: proc(timer: Timer) -> f32
 {
   gm := get_active_game()
   return timer.end_time - gm.t

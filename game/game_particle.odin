@@ -10,6 +10,7 @@ Particle :: struct
   gen:        u16,
   props:      bit_set[Particle_Prop],
   name:       Particle_Name,
+  drop_timer: Timer,
   kill_timer: Timer,
   tint:       v4f32,
   color:      v4f32,
@@ -25,7 +26,7 @@ Particle_Prop :: enum
   Active,
   Render,
   Interpolate,
-  Persist,
+  Drop,
 }
 
 Particle_Emmision_Kind :: enum
@@ -38,8 +39,7 @@ spawn_particles :: proc(kind: Particle_Name, pos: v2f32)
 {
   push_particle :: proc(gm: ^Game) -> ^Particle
   {
-    idx := gm.particles_pos % MAX_PARTICLES
-    result := &gm.particles[idx]
+    result := &gm.particles[gm.particles_pos % MAX_PARTICLES]
     gm.particles_pos += 1
 
     old_gen := result.gen
@@ -55,7 +55,7 @@ spawn_particles :: proc(kind: Particle_Name, pos: v2f32)
   gm := get_active_game()
   desc := &res.particles[kind]
 
-  for i in 0..<desc.count
+  for i in 0..<rand.range_i32(desc.count)
   {
     par := push_particle(gm)
     par.name = kind
@@ -66,8 +66,15 @@ spawn_particles :: proc(kind: Particle_Name, pos: v2f32)
     par.vel = desc.vel
     par.color = rand.choice_slice(desc.colors[:])
 
-    lifetime := desc.lifetime + rand.range_f32({-desc.lifetime_var, desc.lifetime_var})
-    timer_start(&par.kill_timer, lifetime)
+    if desc.drop_time.max > 0
+    {
+      timer_start(&par.drop_timer, rand.range_f32(desc.drop_time))
+    }
+
+    if desc.kill_time.max > 0
+    {
+      timer_start(&par.kill_timer, rand.range_f32(desc.kill_time))
+    }
 
     switch desc.emmision_kind
     {
@@ -99,24 +106,33 @@ update_particles :: proc(dt: f32)
   {
     desc := &res.particles[par.name]
 
-    par.vel += desc.vel_dt * dt
-    par.pos += par.vel * dt
-
-    par.rot += desc.rot_dt * dt
-
-    par.scl += desc.scl_dt * dt
-    par.scl.x = max(par.scl.x, 0)
-    par.scl.y = max(par.scl.y, 0)
-
-    if timer_timeout(&par.kill_timer)
+    if .Drop in par.props && timer_timeout(par.drop_timer)
     {
-      par.props -= {.Active}
+      if desc.kill_time.max == 0
+      {
+        par.props -= {.Active}
+      }
+    }
+    else
+    {
+      par.vel += desc.vel_dt * dt
+      par.pos += par.vel * dt
+
+      par.rot += desc.rot_dt * dt
+
+      par.scl += desc.scl_dt * dt
+      par.scl.x = max(par.scl.x, 0)
+      par.scl.y = max(par.scl.y, 0)
     }
 
-    if par.props & {.Active, .Persist} == nil
+    if timer_timeout(par.kill_timer)
     {
-      par.props -= {.Render}
+      par.tint.a -= 1.0 * dt
+      par.tint.a = max(par.tint.a, 0)
+      if par.tint.a == 0
+      {
+        par.props -= {.Active, .Render}
+      }
     }
   }
-
 }
