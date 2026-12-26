@@ -150,6 +150,7 @@ Sprite_Name :: enum int
 
   Revolver_1,
   Revolver_2,
+  Revolver_3,
   Rifle,
   Assault_Rifle_1,
   Assault_Rifle_2,
@@ -501,22 +502,25 @@ Creature_Desc :: struct
 
 Weapon_Desc :: struct #all_or_none
 {
-  sprite:      Sprite_Name,
-  fire_anim:   Animation_Name,
-  props:       bit_set[enum{Drop_Shell_Casing}],
-  hold_off:    v2f32,
-  holster_off: v2f32,
-  holster_rot: f32,
-  eject_off:   v2f32,
-  shot_pos:    v2f32,
-  shot_time:   f32,
-  reload_time: f32,
-  damage:      i32,
-  speed:       f32,
-  capacity:    u16,
-  pitch:       f32,
-  handedness:  enum{One_Handed, Two_Handed},
-  z_layer:     Entity_Layer,
+  sprite:            Sprite_Name,
+  fire_anim:         Animation_Name,
+  props:             bit_set[enum{Drop_Shell_Casing}],
+  hold_off:          v2f32,
+  holster_off:       v2f32,
+  holster_rot:       f32,
+  eject_off:         v2f32,
+  shot_pos:          v2f32,
+  shot_time:         f32,
+  recoil_distortion: f32,
+  spread_per_shot:   f32, // Spread added after each shot, in radians.
+  max_spread:        f32, // Maximum deviation to either side of aim, in radians.
+  reload_time:       f32,
+  damage:            i32,
+  speed:             f32,
+  capacity:          u16,
+  pitch:             f32,
+  handedness:        enum{One_Handed, Two_Handed},
+  z_layer:           Entity_Layer,
 }
 
 Item_Desc :: struct #all_or_none
@@ -697,6 +701,7 @@ init_resources :: proc(arena: ^mem.Arena)
 
     res.sprites[.Revolver_1     ].pivot = {0.0, 3.0, 0}
     res.sprites[.Revolver_2     ].pivot = {0.0, 2.0, 0}
+    res.sprites[.Revolver_3     ].pivot = {0.0, 3.0, 0}
     res.sprites[.Rifle          ].pivot = {4.0, 3.0, 0}
     res.sprites[.Assault_Rifle_1].pivot = {4.0, 3.0, 0}
     res.sprites[.Assault_Rifle_2].pivot = {4.0, 3.0, 0}
@@ -777,8 +782,8 @@ init_resources :: proc(arena: ^mem.Arena)
       },
       .Shop = {
         name = "The Shop",
-        width = 16 * TILE_SIZE,
-        height = 8 * TILE_SIZE,
+        width = 24 * TILE_SIZE,
+        height = 12 * TILE_SIZE,
       },
     }
 
@@ -796,7 +801,8 @@ init_resources :: proc(arena: ^mem.Arena)
       .Revolver_Fire = {
         frames = {
           {sprite=.Revolver_2, duration=0.08},
-          {sprite=.Revolver_1, duration=0.10},
+          {sprite=.Revolver_3, duration=0.10},
+          {sprite=.Revolver_1, duration=0.02},
         },
       },
 
@@ -1380,7 +1386,7 @@ init_resources :: proc(arena: ^mem.Arena)
         wander_range = {50, 100},
         flee_range = {100, 200},
         flee_points = 1,
-        health = 10,
+        health = 50,
         speed = 15,
         view_dist = 100,
         loot_table = .Nil,
@@ -1436,10 +1442,13 @@ init_resources :: proc(arena: ^mem.Arena)
         props = {},
         hold_off = {3.5, -6},
         holster_off = {-2.5, -6},
-        holster_rot = rad_from_deg(f32(90.0)),
+        holster_rot = rad_from_deg(90.0),
         eject_off = 0,
         shot_pos = {6.0, -1.5},
         shot_time = 0.35,
+        recoil_distortion = 0.75,
+        spread_per_shot = rad_from_deg(2.0),
+        max_spread = rad_from_deg(8.0),
         reload_time = 3.0,
         damage = 1,
         speed = 512.0,
@@ -1454,10 +1463,13 @@ init_resources :: proc(arena: ^mem.Arena)
         props = {.Drop_Shell_Casing},
         hold_off = {0.5, -6},
         holster_off = {-2.5, -12},
-        holster_rot = rad_from_deg(f32(90.0)),
+        holster_rot = rad_from_deg(90.0),
         eject_off = 0,
         shot_pos = {12.0, -1.5},
         shot_time = 1.0,
+        recoil_distortion = 0.8,
+        spread_per_shot = rad_from_deg(1.5),
+        max_spread = rad_from_deg(6.0),
         reload_time = 5.0,
         damage = 2,
         speed = 512.0,
@@ -1470,12 +1482,15 @@ init_resources :: proc(arena: ^mem.Arena)
         sprite = .Assault_Rifle_1,
         fire_anim = .Assault_Rifle_Fire,
         props = {.Drop_Shell_Casing},
-        hold_off = {0.5, -6},
+        hold_off = {-1.5, -6},
         holster_off = {-2.5, -12},
-        holster_rot = rad_from_deg(f32(90.0)),
+        holster_rot = rad_from_deg(90.0),
         eject_off = {-10, 0},
         shot_pos = {12.0, -0.5},
         shot_time = 0.10,
+        recoil_distortion = 0.9,
+        spread_per_shot = rad_from_deg(1.0),
+        max_spread = rad_from_deg(10.0),
         reload_time = 5.0,
         damage = 1,
         speed = 512.0,
@@ -1612,7 +1627,7 @@ init_resources :: proc(arena: ^mem.Arena)
         sprite = .Smoke_Particle,
         emmision_kind = .Burst,
         props = {},
-        colors = {{0.5, 0.5, 0.5, 0}, {0.4, 0.4, 0.4, 0}, {0.3, 0.3, 0.3, 0}},
+        colors = {{0.5, 0.5, 0.5, 0.5}, {0.4, 0.4, 0.4, 0.5}, {0.3, 0.3, 0.3, 0.5}},
         count = {1, 2},
         kill_time = {3.0, 3.0},
         scl = 0.7,
@@ -1624,7 +1639,7 @@ init_resources :: proc(arena: ^mem.Arena)
         sprite = .Blood_Particle,
         emmision_kind = .Burst,
         props = {.Drop},
-        colors = {{0.3, 0, 0, 0}, {0.2, 0, 0, 0}, {0.1, 0, 0, 0}},
+        colors = {{0.3, 0, 0, 1}, {0.2, 0, 0, 1}, {0.1, 0, 0, 1}},
         count = {2, 5},
         drop_time = {0.05, 0.15},
         scl = 0.3,

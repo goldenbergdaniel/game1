@@ -35,7 +35,7 @@ approx :: #force_inline proc "contextless" (val, tar, tol: $T) -> T where intrin
 }
 
 @(require_results)
-rad_from_deg :: #force_inline proc(deg: $T) -> T where intrinsics.type_is_float(T)
+rad_from_deg :: #force_inline proc(deg: f32) -> f32
 {
   return deg * PI / 180.0
 }

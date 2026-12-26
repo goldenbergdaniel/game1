@@ -411,7 +411,7 @@ draw_game :: proc(gm: ^Game)
   draw_st.push_data.xform[1][1] *= -1
   draw_st.push_data.xform *= vmath.orthographic(0, VIEWPORT_WIDTH, 0, VIEWPORT_HEIGHT)
   draw_st.push_data.xform *= vmath.transform_3x3f(-gm.camera.pos, 0, 1/gm.camera.zoom)
-  draw_st.push_data.light_color = gm.active_zone == .Wilderness ? day_light_color(gm.t) : gm.light_color
+  draw_st.push_data.light_color = gm.active_zone == .Wilderness ? day_light_color(gm.t) : {1, 1, 1, 1}
   draw_st.push_data.vertex_buf = draw_st.sprite_vertex_buf.addr
   render.push_data(&draw_st.push_data, size_of(draw_st.push_data))
 

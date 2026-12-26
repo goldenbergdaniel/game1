@@ -82,13 +82,13 @@ Game :: struct
     kind:             Weapon_Name,
     holstered:        bool,
     just_flipped:     bool,
+    spread:           f32,
   },
   player_inventory:   struct
   {
     items:            [Item_Name]int,
     blood:            int,
   },
-  light_color:        v4f32,
   selected_entity:    Entity_Ref,
   holding_cross:      bool,
 }
@@ -167,8 +167,6 @@ game_start :: proc(gm: ^Game)
 
   gm.t_mult = 1
   gm.camera.zoom = 1
-  // gm.light_color = {1.0, 1.0, 1.0, 1.0}
-  gm.light_color = {0.9, 0.7, 0.7, 1.0}
 
   player := spawn_player()
   entity_equip_weapon(player, .Nil)
@@ -181,7 +179,7 @@ game_start :: proc(gm: ^Game)
   spawn_creature(.Squirrel, {50, 50})
   spawn_creature(.Squirrel, {230, 190})
   spawn_creature(.Deer, {170, 180})
-  // spawn_creature(.Zombie, {100, 100})
+  spawn_creature(.Zombie, {100, 100})
 
   npc := spawn_npc(.NPC_Generic, {300, 100} * 0.5)
   npc.target = player.ref
@@ -324,9 +322,9 @@ game_update :: proc(gm: ^Game, dt: f32)
         entity_equip_weapon(player, .Assault_Rifle)
       }
 
-      if key_down(.Backspace)
+      if key_down(.Tab)
       {
-        gm.camera.zoom = 8
+        gm.camera.zoom = 6
       }
       else
       {
@@ -415,6 +413,11 @@ game_update :: proc(gm: ^Game, dt: f32)
     weapon, _ := entity_child_at(player, 1)
     weapon_desc := &res.weapons[gm.weapon.kind]
 
+    AIM_LIMIT       :: 75 * math.PI/180
+    SPREAD_RECOVERY :: 38 * math.PI/180
+
+    attack_held := platform.input_down(res.actions[.Attack])
+
     // - Rotate equipped weapon ---
     if player.equipped.weapon_name != .Nil
     {
@@ -426,31 +429,12 @@ game_update :: proc(gm: ^Game, dt: f32)
       tt.local(weapon).pos = weapon_desc.hold_off * entity_flip_vec(player)
       pivot := tt.global_pos(weapon)
 
-      diff := vmath.normalize(cursor_pos - pivot)
-      angle := math.atan2(diff.y, diff.x)
-
-      BOUND :: 0.5
-
-      if player.flip_h
-      {
-        weapon.flip_v = true
-
-        if angle < 0
-        {
-          angle += 2 * math.PI
-        }
-
-        angle = clamp(angle, math.PI/2 + BOUND, 3*math.PI/2 - BOUND)
-      }
-      else
-      {
-        weapon.flip_v = false
-        angle = clamp(angle, -math.PI/2 + BOUND, math.PI/2 - BOUND)
-      }
-
-      // println("Angle:", angle)
-
-      tt.local(weapon).rot = angle
+      weapon.flip_v = player.flip_h
+      facing: f32 = -1 if player.flip_h else 1
+      forward_angle: f32 = math.PI if player.flip_h else 0
+      diff := cursor_pos - pivot
+      aim_angle := clamp(math.atan2(diff.y, diff.x * facing), -AIM_LIMIT, AIM_LIMIT)
+      tt.local(weapon).rot = forward_angle + facing * aim_angle
     }
 
     // - Shoot weapon (:shoot) ---
@@ -476,10 +460,7 @@ game_update :: proc(gm: ^Game, dt: f32)
         timer_start(&player.attack_timer, weapon_desc.shot_time)
       }
 
-      can_shoot := platform.input_down(res.actions[.Attack]) &&
-                   timer_timeout(player.attack_timer) &&
-                   !gm.weapon.holstered
-
+      can_shoot := attack_held && timer_timeout(player.attack_timer) && !gm.weapon.holstered
       if can_shoot
       {
         player.attack_timer.ticking = false
@@ -492,17 +473,22 @@ game_update :: proc(gm: ^Game, dt: f32)
         }
 
         shot_point_pos := tt.global_pos(weapon.shot_point)
+        shot_angle := tt.global_rot(weapon)
+        if gm.weapon.spread > 0
+        {
+          shot_angle += rand.range_f32({-gm.weapon.spread, gm.weapon.spread})
+        }
 
         proj := spawn_projectile(.Bullet, shot_point_pos)
-        tt.local(proj).rot = tt.global_rot(weapon.shot_point)
-        proj.vel.x = math.cos(tt.local_rot(proj)) * weapon_desc.speed
-        proj.vel.y = math.sin(tt.local_rot(proj)) * weapon_desc.speed
+        tt.local(proj).rot = shot_angle
+        proj.vel.x = math.cos(shot_angle) * weapon_desc.speed
+        proj.vel.y = math.sin(shot_angle) * weapon_desc.speed
         proj.damage = res.weapons[gm.weapon.kind].damage
 
         timer_start(&player.equipped.muzzle_timer, 0.05)
         muzzle_flash.flags.render = true
 
-        entity_distort(weapon, .Width, tt.local(weapon).scl.x*0.9, 5*dt)
+        entity_distort(weapon, .Width, tt.local(weapon).scl.x*weapon_desc.recoil_distortion, 5*dt)
         play_sound(.Gun_Shot, volume=0.3, pitch=weapon_desc.pitch)
         emit_noise(60, shot_point_pos)
 
@@ -511,6 +497,12 @@ game_update :: proc(gm: ^Game, dt: f32)
         {
           spawn_particles(.Shell_Casing, tt.global_pos(weapon.eject_point))
         }
+
+        gm.weapon.spread = min(weapon_desc.max_spread, gm.weapon.spread + weapon_desc.spread_per_shot)
+      }
+      else if !attack_held && timer_timeout(player.attack_timer)
+      {
+        gm.weapon.spread = max(0, gm.weapon.spread - SPREAD_RECOVERY * dt)
       }
 
       if timer_timeout(player.equipped.muzzle_timer)
@@ -2175,6 +2167,7 @@ entity_equip_weapon :: proc(en: ^Entity, kind: Weapon_Name)
 
   gm := get_active_game()
   gm.weapon.kind = kind
+  gm.weapon.spread = 0
 
   if kind != .Nil
   {
@@ -2201,6 +2194,7 @@ entity_holster_weapon :: proc(en: ^Entity, holster: bool)
   {
     if holster
     {
+      gm.weapon.spread = 0
       en.equipped.weapon_name = .Nil
       weapon.layer = .Weapon_Back
       weapon.flags.interpolate = false

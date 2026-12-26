@@ -12,8 +12,8 @@ import "platform"
 import "render"
 import "ui"
 
-VIEWPORT_WIDTH  :: 192.0 // 240
-VIEWPORT_HEIGHT :: 108.0 // 135
+VIEWPORT_WIDTH  :: 240.0 // 240
+VIEWPORT_HEIGHT :: 135.0 // 135
 VIEWPORT_SIZE   :: v2f32{VIEWPORT_WIDTH, VIEWPORT_HEIGHT}
 TIME_STEP       :: 1.0 / 60
 

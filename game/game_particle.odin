@@ -65,6 +65,8 @@ spawn_particles :: proc(kind: Particle_Name, pos: v2f32)
     par.rot = desc.rot
     par.vel = desc.vel
     par.color = rand.choice_slice(desc.colors[:])
+    par.tint = par.color.a
+    par.color.a = 0
 
     if desc.drop_time.max > 0
     {
