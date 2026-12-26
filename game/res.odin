@@ -151,6 +151,9 @@ Sprite_Name :: enum int
   Revolver_1,
   Revolver_2,
   Revolver_3,
+  Revolver_4,
+  Revolver_5,
+  Revolver_6,
   Rifle,
   Assault_Rifle_1,
   Assault_Rifle_2,
@@ -309,6 +312,7 @@ Animation_Name :: enum
   Blood_Pool_Expand_L,
 
   Revolver_Fire,
+  Revolver_Reload,
   Assault_Rifle_Fire,
 
   Heart_Healthy,
@@ -337,6 +341,7 @@ Animation_State :: enum
   Hold_Cross,
   Expand,
   Fire,
+  Reload,
 }
 
 Sprite_Or_Animation :: union #shared_nil
@@ -504,6 +509,7 @@ Weapon_Desc :: struct #all_or_none
 {
   sprite:            Sprite_Name,
   fire_anim:         Animation_Name,
+  reload_anim:       Animation_Name,
   props:             bit_set[enum{Drop_Shell_Casing}],
   hold_off:          v2f32,
   holster_off:       v2f32,
@@ -702,6 +708,9 @@ init_resources :: proc(arena: ^mem.Arena)
     res.sprites[.Revolver_1     ].pivot = {0.0, 3.0, 0}
     res.sprites[.Revolver_2     ].pivot = {0.0, 2.0, 0}
     res.sprites[.Revolver_3     ].pivot = {0.0, 3.0, 0}
+    res.sprites[.Revolver_4     ].pivot = {0.0, 3.0, 0}
+    res.sprites[.Revolver_5     ].pivot = {1.0, 3.0, 0}
+    res.sprites[.Revolver_6     ].pivot = {0.0, 3.0, 0}
     res.sprites[.Rifle          ].pivot = {4.0, 3.0, 0}
     res.sprites[.Assault_Rifle_1].pivot = {4.0, 3.0, 0}
     res.sprites[.Assault_Rifle_2].pivot = {4.0, 3.0, 0}
@@ -803,6 +812,14 @@ init_resources :: proc(arena: ^mem.Arena)
           {sprite=.Revolver_2, duration=0.08},
           {sprite=.Revolver_3, duration=0.10},
           {sprite=.Revolver_1, duration=0.02},
+        },
+      },
+      .Revolver_Reload = {
+        frames = {
+          {sprite=.Revolver_4, duration=0.25},
+          {sprite=.Revolver_5, duration=0.10},
+          {sprite=.Revolver_6, duration=0.10},
+          {sprite=.Revolver_4, duration=0.10},
         },
       },
 
@@ -1439,6 +1456,7 @@ init_resources :: proc(arena: ^mem.Arena)
       .Revolver = {
         sprite = .Revolver_1,
         fire_anim = .Revolver_Fire,
+        reload_anim = .Revolver_Reload,
         props = {},
         hold_off = {3.5, -6},
         holster_off = {-2.5, -6},
@@ -1460,6 +1478,7 @@ init_resources :: proc(arena: ^mem.Arena)
       .Rifle = {
         sprite = .Rifle,
         fire_anim = .Nil,
+        reload_anim = .Nil,
         props = {.Drop_Shell_Casing},
         hold_off = {0.5, -6},
         holster_off = {-2.5, -12},
@@ -1481,6 +1500,7 @@ init_resources :: proc(arena: ^mem.Arena)
       .Assault_Rifle = {
         sprite = .Assault_Rifle_1,
         fire_anim = .Assault_Rifle_Fire,
+        reload_anim = .Nil,
         props = {.Drop_Shell_Casing},
         hold_off = {-1.5, -6},
         holster_off = {-2.5, -12},

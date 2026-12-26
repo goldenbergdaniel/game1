@@ -80,9 +80,10 @@ Game :: struct
   weapon:             struct
   {
     kind:             Weapon_Name,
-    holstered:        bool,
-    just_flipped:     bool,
     spread:           f32,
+    ammo:             u16,
+    reloading:        bool,
+    holstered:        bool,
   },
   player_inventory:   struct
   {
@@ -395,6 +396,34 @@ game_update :: proc(gm: ^Game, dt: f32)
     }
   }
 
+  // - Player reload ---
+  {
+    weapon, _ := entity_child_at(player, 1)
+    weapon_desc := &res.weapons[gm.weapon.kind]
+
+    if key_just_down(.R) && gm.weapon.ammo < weapon_desc.capacity &&
+       weapon_desc.reload_anim != .Nil && !gm.weapon.reloading && !gm.weapon.holstered
+    {
+      println("Started reloading.")
+      gm.weapon.reloading = true
+      entity_play_animation(weapon, .Reload, true)
+    }
+    else if gm.weapon.reloading && weapon.animation.state == .Reload &&
+            weapon.animation.frame_idx == 0 && weapon.animation.duration <= dt
+    {
+      // The animator queues frame zero when it displays the last frame.
+      // Count the round once that last frame's display time is up.
+      gm.weapon.ammo += 1
+      println("Reloading...", gm.weapon.ammo)
+      if gm.weapon.ammo == weapon_desc.capacity
+      {
+        println("Finished reloading.")
+        gm.weapon.reloading = false
+        entity_play_animation(weapon, .Idle, true)
+      }
+    }
+  }
+
   // - Player attack (:attack, :combat) ---
   {
     if gm.weapon.kind != .Nil
@@ -415,8 +444,6 @@ game_update :: proc(gm: ^Game, dt: f32)
 
     AIM_LIMIT       :: 75 * math.PI/180
     SPREAD_RECOVERY :: 38 * math.PI/180
-
-    attack_held := platform.input_down(res.actions[.Attack])
 
     // - Rotate equipped weapon ---
     if player.equipped.weapon_name != .Nil
@@ -460,10 +487,18 @@ game_update :: proc(gm: ^Game, dt: f32)
         timer_start(&player.attack_timer, weapon_desc.shot_time)
       }
 
-      can_shoot := attack_held && timer_timeout(player.attack_timer) && !gm.weapon.holstered
-      if can_shoot
+      attack_held := platform.input_down(res.actions[.Attack])
+
+      can_shoot := timer_timeout(player.attack_timer) && 
+                   !gm.weapon.holstered && 
+                   !gm.weapon.reloading &&
+                   gm.weapon.ammo > 0
+      
+      if attack_held && can_shoot
       {
         player.attack_timer.ticking = false
+
+        gm.weapon.ammo -= 1
 
         if weapon_desc.fire_anim != .Nil
         {
@@ -2163,11 +2198,14 @@ entity_equip_weapon :: proc(en: ^Entity, kind: Weapon_Name)
   weapon.flags.render = kind != .Nil
   weapon.animation.data[.Idle] = res.weapons[kind].sprite
   weapon.animation.data[.Fire] = res.weapons[kind].fire_anim
+  weapon.animation.data[.Reload] = res.weapons[kind].reload_anim
   entity_play_animation(weapon, .Idle, true)
 
   gm := get_active_game()
   gm.weapon.kind = kind
   gm.weapon.spread = 0
+  gm.weapon.ammo = res.weapons[kind].capacity
+  gm.weapon.reloading = false
 
   if kind != .Nil
   {
@@ -2195,6 +2233,7 @@ entity_holster_weapon :: proc(en: ^Entity, holster: bool)
     if holster
     {
       gm.weapon.spread = 0
+      gm.weapon.reloading = false
       en.equipped.weapon_name = .Nil
       weapon.layer = .Weapon_Back
       weapon.flags.interpolate = false
